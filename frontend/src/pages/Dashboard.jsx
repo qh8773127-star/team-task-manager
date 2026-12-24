@@ -4,8 +4,16 @@ import TaskCard from "../components/TaskCard";
 import Navbar from "../components/Navbar";
 import ViewMembersModal from "../components/ViewMembersModal"; 
 import { useDashboardLogic } from "../hooks/useDashboardLogic";
+import { useEffect, useState } from "react";
+import api from "../lib/axios";
+import VerificationBanner from "../components/VerificationBanner";
+import PendingTeamInvites from "../components/PendingTeamInvites";
 
 const Dashboard = () => {
+  const [authUser, setAuthUser] = useState(null);
+  useEffect(() => {
+    api.get("/auth/me").then(({ data }) => setAuthUser(data.user)).catch(() => null);
+  }, []);
   const {
     teams,
     loading,
@@ -13,6 +21,8 @@ const Dashboard = () => {
     selectedTeam,
     newMemberEmail,
     setNewMemberEmail,
+    inviteRole,
+    setInviteRole,
     searchQuery,
     setSearchQuery,
     assigneeFilter,
@@ -41,6 +51,9 @@ const Dashboard = () => {
     setIsMembersModalOpen,
     addMemberLoading,
     handleRemoveMember
+    ,
+    refreshTeams,
+    isLoggingOut
   } = useDashboardLogic();
 
   const currentTeam = teams.find((t) => t.id === selectedTeam);
@@ -56,7 +69,8 @@ const Dashboard = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
-      <Navbar onLogout={handleLogout} />
+      <Navbar onLogout={handleLogout} onTeamAccepted={refreshTeams} isLoggingOut={isLoggingOut} />
+      <VerificationBanner user={authUser} />
       
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 lg:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
@@ -157,6 +171,14 @@ const Dashboard = () => {
                     className="flex-1 p-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   />
+                  <select
+                    value={inviteRole}
+                    onChange={(e) => setInviteRole(e.target.value)}
+                    className="p-2.5 border border-slate-300 rounded-lg text-sm"
+                  >
+                    <option value="MEMBER">Member</option>
+                    {currentTeam?.role === "OWNER" && <option value="ADMIN">Admin</option>}
+                  </select>
                   <button
                     disabled={addMemberLoading}
                     type="submit"
@@ -176,6 +198,7 @@ const Dashboard = () => {
                 </button>
               </div>
             )}
+            {selectedTeam && <PendingTeamInvites teamId={selectedTeam} />}
             {selectedTeam && (
               <div className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1">

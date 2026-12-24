@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
+import NotificationBell from "./NotificationBell";
+import { Link } from "react-router-dom";
 
-const Navbar = ({ onLogout }) => {
+const Navbar = ({ onLogout, onTeamAccepted, isLoggingOut }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -28,6 +30,9 @@ const Navbar = ({ onLogout }) => {
           TeamTask
         </h1>
         <div className="relative" ref={menuRef}>
+          <div className="inline-flex mr-2 align-middle">
+            <NotificationBell onTeamAccepted={onTeamAccepted} />
+          </div>
           <button
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             className="flex items-center gap-3 hover:bg-gray-50 p-1.5 rounded-full transition-colors focus:outline-none"
@@ -50,9 +55,13 @@ const Navbar = ({ onLogout }) => {
               <div className="px-4 py-2 border-b border-gray-100 sm:hidden">
                 <p className="text-sm font-medium text-gray-900">{userName}</p>
               </div>
+              <Link to="/invites" onClick={() => setIsMenuOpen(false)} className="block w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                Pending Invites
+              </Link>
               <button
                 onClick={onLogout}
-                className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-medium transition-colors"
+                disabled={isLoggingOut}
+                className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-medium transition-colors disabled:opacity-50"
               >
                 Sign out
               </button>

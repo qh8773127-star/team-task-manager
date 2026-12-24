@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"; // 👈 useEffect import karein
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import api from "../lib/axios";
 
 const inputClasses =
@@ -8,12 +8,16 @@ const labelClasses = "mb-2 block text-sm font-semibold text-gray-700";
 
 const Register = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     const checkAuth = async () => {
       try {
         await api.get("/auth/me");
-        navigate("/dashboard", { replace: true }); 
+        const returnTo = location.state?.from?.pathname
+          ? `${location.state.from.pathname}${location.state.from.search || ""}`
+          : "/dashboard";
+        navigate(returnTo, { replace: true });
       } catch (error) {
         console.error(`falied to register user ${error}`)
       }
@@ -151,7 +155,7 @@ const Register = () => {
 
         <p className="mt-6 text-center text-sm text-gray-600">
           Already have an account?{" "}
-          <Link to="/" className="font-semibold text-blue-600 hover:underline">
+          <Link to="/" state={location.state} className="font-semibold text-blue-600 hover:underline">
             Login here
           </Link>
         </p>

@@ -2,11 +2,16 @@ const passport = require('passport');
 const LocalStrategy = require('passport-local').Strategy;
 const bcrypt = require('bcrypt');
 const pool = require('./db');
+const { normalizeEmail } = require('../utils/email');
 
 passport.use(
   new LocalStrategy({ usernameField: 'email' }, async (email, password, done) => {
     try {
-      const user = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+      const normalizedEmail = normalizeEmail(email);
+      const user = await pool.query(
+        'SELECT id, name, email, password, email_verified, email_verified_at FROM users WHERE email = $1',
+        [normalizedEmail],
+      );
 
       if (user.rows.length === 0) {
         return done(null, false, { message: 'Incorrect email.' });
@@ -31,7 +36,10 @@ passport.serializeUser((user, done) => {
 
 passport.deserializeUser(async (id, done) => {
   try {
-    const user = await pool.query('SELECT id, name, email FROM users WHERE id = $1', [id]);
+    const user = await pool.query(
+      'SELECT id, name, email, email_verified, email_verified_at FROM users WHERE id = $1',
+      [id],
+    );
     done(null, user.rows[0]);
   } catch (err) {
     done(err);

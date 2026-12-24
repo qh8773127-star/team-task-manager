@@ -1,9 +1,8 @@
-  import axios from "axios";
+import axios from "axios";
 
-  const api = axios.create({
-    baseURL: "https://team-task-manager-2q2q.onrender.com/api",
-    // baseURL: "http://localhost:5000/api",
-    withCredentials: true, 
-  });
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+  withCredentials: true,
+});
 
-  export default api;
+export default api;

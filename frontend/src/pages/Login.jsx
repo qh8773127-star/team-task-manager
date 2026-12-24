@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"; // 👈 useEffect import karein
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../lib/axios";
 
 const inputClasses =
@@ -8,6 +8,7 @@ const labelClasses = "mb-2 block text-sm font-semibold text-gray-700";
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -22,7 +23,10 @@ const Login = () => {
     const checkAuth = async () => {
       try {
         await api.get("/auth/me");
-        navigate("/dashboard", { replace: true });
+        const returnTo = location.state?.from?.pathname
+          ? `${location.state.from.pathname}${location.state.from.search || ""}`
+          : "/dashboard";
+        navigate(returnTo, { replace: true });
       } catch (error) {
         console.error(`Unauthorized access ${error}`)
       }
@@ -118,6 +122,7 @@ const Login = () => {
           Don't have an account?{" "}
           <Link
             to="/register"
+            state={location.state}
             className="font-semibold text-blue-600 hover:underline"
           >
             Register here

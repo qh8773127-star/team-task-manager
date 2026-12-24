@@ -9,6 +9,8 @@ async function createTables() {
         name VARCHAR(100) NOT NULL,
         email VARCHAR(100) UNIQUE NOT NULL,
         password VARCHAR(255) NOT NULL,
+        email_verified BOOLEAN NOT NULL DEFAULT false,
+        email_verified_at TIMESTAMP,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
@@ -28,6 +30,8 @@ async function createTables() {
       CREATE TABLE IF NOT EXISTS team_members (
         team_id UUID REFERENCES teams(id) ON DELETE CASCADE,
         user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+        role VARCHAR(20) NOT NULL DEFAULT 'MEMBER',
+        joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (team_id, user_id)
       );
     `);

@@ -40,6 +40,11 @@ export const useTasks = () => {
     setTasks(res.data);
   };
 
+  const refreshTeams = async () => {
+    const res = await teamApi.getAll();
+    setTeams(res.data);
+  };
+
   const createTask = async (taskData) => {
     await taskApi.create(taskData);
     const res = await taskApi.getByTeam(taskData.team_id);
@@ -80,5 +85,6 @@ export const useTasks = () => {
     updateTaskStatus,
     addTeamMember,
     fetchTeamMembers,
+    refreshTeams,
   };
 };

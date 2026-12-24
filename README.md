@@ -53,6 +53,12 @@ PORT=5000
 DATABASE_URL="your_postgresql_connection_string"
 SESSION_SECRET="your_secure_random_secret"
 NODE_ENV=development
+FRONTEND_URL=http://localhost:5173
+TEAM_INVITE_EXPIRY_DAYS=7
+EMAIL_PROVIDER=resend
+RESEND_API_KEY="your_resend_api_key"
+EMAIL_FROM="TeamTask <noreply@your-domain.com>"
+EMAIL_VERIFY_EXPIRY_HOURS=24
 
 Replace the placeholder values with your own configuration. Keep your .env file private and never commit secrets to version control.
 
@@ -67,3 +73,10 @@ PORT (Backend server port)
 DATABASE_URL (PostgreSQL connection string)
 
 SESSION_SECRET (Secret used to sign session cookies)
+FRONTEND_URL (Comma-separated exact frontend origins)
+TEAM_INVITE_EXPIRY_DAYS (Invite lifetime in days; defaults to 7)
+EMAIL_PROVIDER (resend, brevo, smtp, or console for development)
+RESEND_API_KEY (Required for the Resend provider)
+BREVO_API_KEY (Required for the Brevo provider)
+EMAIL_FROM (Verified sender address used by HTTPS and SMTP providers)
+EMAIL_VERIFY_EXPIRY_HOURS (Email verification lifetime; defaults to 24)

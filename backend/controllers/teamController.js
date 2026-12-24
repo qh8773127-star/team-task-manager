@@ -16,7 +16,7 @@ const createTeam = async (req, res) => {
       );
 
       await client.query(
-        "INSERT INTO team_members (team_id, user_id) VALUES ($1, $2)",
+        "INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, 'OWNER')",
         [newTeam.rows[0].id, req.user.id],
       );
 
@@ -40,7 +40,7 @@ const createTeam = async (req, res) => {
 const getTeams = async (req, res) => {
   try {
     const teams = await pool.query(
-      `SELECT t.* FROM teams t 
+      `SELECT t.*, tm.role FROM teams t 
        JOIN team_members tm ON t.id = tm.team_id 
        WHERE tm.user_id = $1`,
       [req.user.id],

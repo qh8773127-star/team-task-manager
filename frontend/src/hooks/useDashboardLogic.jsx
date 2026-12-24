@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { authApi,teamApi } from "../lib/api";
+import { authApi, teamApi, inviteApi } from "../lib/api";
 import { useTasks } from "./useTasks";
+import { useNotifications } from "../context/NotificationProvider";
 
 export const useDashboardLogic = () => {
   const navigate = useNavigate();
+  const { logout: logoutSession, isLoggingOut } = useNotifications();
   const {
     teams,
     tasks,
@@ -18,6 +20,7 @@ export const useDashboardLogic = () => {
     updateTaskStatus,
     addTeamMember,
     fetchTeamMembers,
+    refreshTeams,
   } = useTasks();
 
   const [isMembersModalOpen, setIsMembersModalOpen] = useState(false);
@@ -25,6 +28,7 @@ export const useDashboardLogic = () => {
   const [selectedTeam, setSelectedTeam] = useState("");
   const [teamMembers, setTeamMembers] = useState([]);
   const [newMemberEmail, setNewMemberEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("MEMBER");
 
   const [addMemberLoading, setAddMemberLoading] = useState(false);
 
@@ -72,12 +76,10 @@ export const useDashboardLogic = () => {
 
     setAddMemberLoading(true);
     try {
-      await addTeamMember(selectedTeam, newMemberEmail);
-      toast.success("Member added!");
+      await inviteApi.create(selectedTeam, { email: newMemberEmail, role: inviteRole });
+      toast.success("Invitation sent!");
       setNewMemberEmail("");
-
-      const updatedMembers = await fetchTeamMembers(selectedTeam);
-      setTeamMembers(updatedMembers);
+      setInviteRole("MEMBER");
     } catch (error) {
       toast.error(error.response?.data?.error || "Failed to add member");
     } finally {
@@ -139,12 +141,7 @@ export const useDashboardLogic = () => {
   };
 
   const handleLogout = async () => {
-    try {
-      await authApi.logout();
-      navigate("/");
-    } catch (error) {
-      console.error("Error logging out:", error);
-    }
+    await logoutSession();
   };
 
   const handleDeleteTask = (taskId) => {
@@ -245,6 +242,8 @@ export const useDashboardLogic = () => {
     teamMembers,
     selectedTeam,
     newMemberEmail,
+    inviteRole,
+    setInviteRole,
     searchQuery,
     setSearchQuery,
     assigneeFilter,
@@ -273,6 +272,8 @@ export const useDashboardLogic = () => {
     addMemberLoading,
     isMembersModalOpen,
     setIsMembersModalOpen,
-    handleRemoveMember
+    handleRemoveMember,
+    refreshTeams,
+    isLoggingOut,
   };
 };
