@@ -15,10 +15,16 @@ export const teamApi = {
 };
 
 export const taskApi = {
+  get: (taskId) => api.get(`/tasks/${taskId}`),
   getByTeam: (teamId) => api.get(`/tasks?team_id=${teamId}`),
   create: (data) => api.post("/tasks", data),
   updateStatus: (taskId, status) => api.put(`/tasks/${taskId}`, { status }),
   delete: (taskId) => api.delete(`/tasks/${taskId}`),
+  update: (taskId, data) => api.put(`/tasks/${taskId}`, data),
+  timeline: (taskId, params) => api.get(`/tasks/${taskId}/timeline`, { params }),
+  createComment: (taskId, data) => api.post(`/tasks/${taskId}/comments`, data),
+  updateComment: (taskId, commentId, body) => api.patch(`/tasks/${taskId}/comments/${commentId}`, { body }),
+  deleteComment: (taskId, commentId) => api.delete(`/tasks/${taskId}/comments/${commentId}`),
 };
 
 export const inviteApi = {

@@ -1,4 +1,4 @@
-const TaskCard = ({ task, onUpdateStatus, onDelete, users }) => {
+const TaskCard = ({ task, onUpdateStatus, onDelete, users, onOpen }) => {
   const assignee = users?.find((u) => u.id === task.assignee_id);
 
   return (
@@ -22,6 +22,12 @@ const TaskCard = ({ task, onUpdateStatus, onDelete, users }) => {
             <option value="IN_PROGRESS">IN PROGRESS</option>
             <option value="DONE">DONE</option>
           </select>
+          <button
+            onClick={() => onOpen(task)}
+            className="text-xs text-blue-600 hover:underline font-medium"
+          >
+            Comments & Activity
+          </button>
           <button
             onClick={() => onDelete(task.id)}
             className="text-xs text-red-600 hover:underline font-medium"

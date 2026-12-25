@@ -2,8 +2,10 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { inviteApi } from "../lib/api";
 import { useNotifications } from "../context/NotificationProvider";
+import { useNavigate } from "react-router-dom";
 
 const NotificationBell = ({ onTeamAccepted }) => {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState({});
   const { notifications, unreadCount, markRead, markAllRead, loadMore } = useNotifications();
@@ -54,7 +56,11 @@ const NotificationBell = ({ onTeamAccepted }) => {
             const actionable = item.invitationStatus === "PENDING" && item.expiresAt && new Date(item.expiresAt) > new Date();
             return (
               <div key={item.id} className={`p-3 border-b ${item.isRead ? "bg-white" : "bg-blue-50"}`}>
-                <button onClick={() => !item.isRead && markRead(item.id)} className="w-full text-left">
+                <button onClick={() => {
+                  if (!item.isRead) markRead(item.id);
+                  const taskId = item.taskId || item.metadata?.taskId;
+                  if (taskId) navigate(`/dashboard?taskId=${encodeURIComponent(taskId)}`);
+                }} className="w-full text-left">
                   <p className="font-medium text-sm text-slate-800">{item.title}</p>
                   <p className="text-sm text-slate-600 mt-1">{item.message}</p>
                 </button>

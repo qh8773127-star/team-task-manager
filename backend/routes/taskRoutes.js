@@ -1,13 +1,28 @@
 const express = require('express');
 const router = express.Router();
-const { createTask, getTasks, updateTask, deleteTask } = require('../controllers/taskController');
+const { createTask, getTasks, getTask, updateTask, deleteTask } = require('../controllers/taskController');
 const { protect } = require('../middlewares/authMiddleware');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { createComment, updateComment, deleteComment, timeline } = require('../controllers/taskCommentsController');
 
 router.use(protect); 
 
+const commentLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.id || ipKeyGenerator(req.ip),
+});
+
 router.post('/', createTask);
 router.get('/', getTasks);
+router.get('/:id', getTask);
 router.put('/:id', updateTask);
 router.delete('/:id', deleteTask);
+router.get('/:taskId/timeline', timeline);
+router.post('/:taskId/comments', commentLimiter, createComment);
+router.patch('/:taskId/comments/:commentId', updateComment);
+router.delete('/:taskId/comments/:commentId', deleteComment);
 
 module.exports = router;

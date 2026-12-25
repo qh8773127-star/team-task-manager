@@ -104,7 +104,7 @@ const getTeamMembers = async (req, res) => {
   try {
     const { teamId } = req.params;
     const members = await pool.query(
-      `SELECT u.id, u.name, u.email 
+      `SELECT u.id, u.name, u.email, tm.role
        FROM users u 
        JOIN team_members tm ON u.id = tm.user_id 
        WHERE tm.team_id = $1`,

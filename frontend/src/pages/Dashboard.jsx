@@ -8,9 +8,20 @@ import { useEffect, useState } from "react";
 import api from "../lib/axios";
 import PendingTeamInvites from "../components/PendingTeamInvites";
 import { getAuthMe } from "../lib/authMe";
+import TaskDetailDrawer from "../components/TaskDetailDrawer";
+import { taskApi } from "../lib/api";
+import toast from "react-hot-toast";
 
 const Dashboard = () => {
   const [authUser, setAuthUser] = useState(null);
+  const [openTask, setOpenTask] = useState(null);
+  useEffect(() => {
+    const taskId = new URLSearchParams(window.location.search).get("taskId");
+    if (!taskId) return;
+    taskApi.get(taskId)
+      .then(({ data }) => setOpenTask(data))
+      .catch(() => toast.error("This task is no longer available"));
+  }, []);
   useEffect(() => {
     getAuthMe().then(({ data }) => setAuthUser(data.user)).catch(() => null);
   }, []);
@@ -248,6 +259,7 @@ const Dashboard = () => {
                     onUpdateStatus={handleUpdateStatus}
                     onDelete={handleDeleteTask}
                     users={teamMembers}
+                    onOpen={setOpenTask}
                   />
                 ))
               )}
@@ -280,6 +292,14 @@ const Dashboard = () => {
         creatorId={currentTeam?.creator_id} 
         onRemove={handleRemoveMember}
       />
+      {openTask && (
+        <TaskDetailDrawer
+          task={openTask}
+          teamId={selectedTeam}
+          onClose={() => setOpenTask(null)}
+          onTaskUpdated={refreshTeams}
+        />
+      )}
     </div>
   );
 };
