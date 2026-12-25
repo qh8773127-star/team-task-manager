@@ -11,8 +11,10 @@ const inviteRoutes = require("./routes/inviteRoutes");
 const helmet = require("helmet");
 const prisma = require("./config/prisma");
 const sse = require("./services/sseService");
-const { SESSION_COOKIE_NAME, normalizeOrigin, getSessionCookieOptions } = require("./config/sessionCookie");
+const { SESSION_COOKIE_NAME, getSessionCookieOptions } = require("./config/sessionCookie");
 require("dotenv").config();
+const crypto = require("crypto");
+const { env, normalizeOrigin } = require("./config/env");
 
 const app = express();
 
@@ -23,27 +25,42 @@ app.use(helmet({
 }));
 
 // Middlewares
-const allowedOrigins = (process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:5173")
-  .split(",")
-  .map(normalizeOrigin)
-  .filter(Boolean);
+const allowedOrigins = env.FRONTEND_ORIGINS;
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error("Origin not allowed"));
-    },
-    credentials: true,
-  }),
-);
+const corsMiddleware = cors({
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(normalizeOrigin(origin))) return callback(null, true);
+    return callback(Object.assign(new Error("Origin not allowed"), { code: "CSRF_ORIGIN_MISMATCH" }));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token", "X-Request-Id"],
+  exposedHeaders: ["X-Request-Id"],
+});
+
+app.use((req, res, next) => {
+  req.requestId = req.headers["x-request-id"] || crypto.randomUUID();
+  res.set("X-Request-Id", req.requestId);
+  next();
+});
+
+app.use(corsMiddleware);
+app.options(/.*/, corsMiddleware);
 app.use(express.json());
 
 app.use((req, res, next) => {
   if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin) {
     if (!allowedOrigins.includes(normalizeOrigin(req.headers.origin))) {
-      return res.status(403).json({ code: "FORBIDDEN_ORIGIN", error: "Origin not allowed." });
+      return res.status(403).json({ code: "CSRF_ORIGIN_MISMATCH", error: "Origin not allowed." });
     }
+  }
+  if (req.path.startsWith("/api/auth")) {
+    res.set({
+      "Cache-Control": "no-store, no-cache, must-revalidate, private",
+      "Pragma": "no-cache",
+      "Referrer-Policy": "no-referrer",
+    });
   }
   next();
 });
@@ -89,6 +106,15 @@ app.get("/health", async (req, res) => {
     return res.status(503).json({ ok: false });
   }
 });
+app.get("/api/health", async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    return res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error("API health check failed:", error.message);
+    return res.status(503).json({ ok: false });
+  }
+});
 
 // Test route
 app.get("/", (req, res) => {
@@ -102,8 +128,8 @@ app.use((error, req, res, next) => {
   if (error?.code === "P2025") {
     return res.status(404).json({ code: "NOT_FOUND", error: "Resource not found." });
   }
-  if (error?.message === "Origin not allowed") {
-    return res.status(403).json({ code: "FORBIDDEN_ORIGIN", error: "Origin not allowed." });
+  if (error?.code === "CSRF_ORIGIN_MISMATCH" || error?.message === "Origin not allowed") {
+    return res.status(403).json({ code: "CSRF_ORIGIN_MISMATCH", error: "Origin not allowed." });
   }
   console.error("Unhandled server error:", error.message);
   return res.status(500).json({

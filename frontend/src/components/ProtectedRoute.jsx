@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import api from "../lib/axios";
+import { getAuthMe } from "../lib/authMe";
 
 const ProtectedRoute = ({ children }) => {
   const location = useLocation();
@@ -10,7 +11,7 @@ const ProtectedRoute = ({ children }) => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        await api.get("/auth/me");
+        await getAuthMe();
         setStatus("authenticated");
       } catch (error) {
         if (error.response?.status === 401) {

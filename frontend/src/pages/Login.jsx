@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"; // 👈 useEffect import karein
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../lib/axios";
+import { getAuthMe, clearAuthMeCache } from "../lib/authMe";
 
 const inputClasses =
   "w-full rounded border px-3 py-2 text-gray-700 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
@@ -22,7 +23,7 @@ const Login = () => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        await api.get("/auth/me");
+        await getAuthMe();
         const returnTo = location.state?.from?.pathname
           ? `${location.state.from.pathname}${location.state.from.search || ""}`
           : "/dashboard";
@@ -46,6 +47,7 @@ const Login = () => {
 
     try {
       const response = await api.post("/auth/login", formData);
+      clearAuthMeCache();
       localStorage.setItem("userName", response.data.user.name);
 
       navigate("/dashboard", { replace: true });
@@ -117,6 +119,12 @@ const Login = () => {
             {isLoading ? "Signing in..." : "Sign In"}
           </button>
         </form>
+
+        <p className="mt-4 text-center">
+          <Link to="/forgot-password" className="text-sm font-semibold text-blue-600 hover:underline">
+            Forgot password?
+          </Link>
+        </p>
 
         <p className="mt-6 text-center text-sm text-gray-600">
           Don't have an account?{" "}

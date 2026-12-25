@@ -59,4 +59,17 @@ const publish = (userId, event, payload) => {
   }
 };
 
-module.exports = { addConnection, removeConnection, closeSession, closeAll, publish };
+const closeUser = (userId) => {
+  const sessions = connections.get(userId);
+  if (!sessions) return;
+  for (const sockets of sessions.values()) {
+    for (const response of sockets) {
+      try {
+        response.end();
+      } catch {}
+    }
+  }
+  connections.delete(userId);
+};
+
+module.exports = { addConnection, removeConnection, closeSession, closeAll, closeUser, publish };

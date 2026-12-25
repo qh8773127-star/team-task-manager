@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"; // 👈 useEffect import karein
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import api from "../lib/axios";
+import { getAuthMe, clearAuthMeCache } from "../lib/authMe";
 
 const inputClasses =
   "w-full rounded border px-3 py-2 text-gray-700 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
@@ -13,7 +14,7 @@ const Register = () => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        await api.get("/auth/me");
+        await getAuthMe();
         const returnTo = location.state?.from?.pathname
           ? `${location.state.from.pathname}${location.state.from.search || ""}`
           : "/dashboard";
@@ -47,6 +48,7 @@ const Register = () => {
 
     try {
       const response = await api.post("/auth/register", formData);
+      clearAuthMeCache();
       localStorage.setItem("userName", response.data.user.name);
       navigate("/dashboard", { replace: true });
     } catch (error) {
@@ -138,8 +140,8 @@ const Register = () => {
               value={formData.password}
               onChange={handleChange}
               className={inputClasses}
-              minLength={6}
-              maxLength={50}
+              minLength={10}
+              maxLength={128}
               required
             />
           </div>

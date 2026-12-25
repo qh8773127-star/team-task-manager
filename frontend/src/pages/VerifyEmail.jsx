@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import api from "../lib/axios";
+import { clearAuthMeCache, getAuthMe } from "../lib/authMe";
 
 const safeReturnTo = (value) => {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/dashboard";
@@ -30,7 +31,8 @@ const VerifyEmail = () => {
       const { data } = await api.post("/auth/verify-email", { token });
       setEmail(data.email);
       setState("success");
-      await api.get("/auth/me").catch(() => null);
+      clearAuthMeCache();
+      await getAuthMe({ force: true }).catch(() => null);
     } catch (error) {
       const data = error.response?.data;
       if (error.response?.status === 410) setState("expired");

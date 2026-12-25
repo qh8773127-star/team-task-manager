@@ -78,7 +78,7 @@ router.get("/notifications/stream", async (req, res) => {
   res.write(`event: connected\n`);
   res.write(`data: ${JSON.stringify({ unreadCount, timestamp: new Date().toISOString() })}\n\n`);
 
-  const sessionId = req.sessionID;
+  const sessionId = require("crypto").createHash("sha256").update(req.sessionID).digest("hex");
   sse.addConnection(req.user.id, sessionId, res);
   const heartbeat = setInterval(() => res.write(": ping\n\n"), 25_000);
   let cleaned = false;

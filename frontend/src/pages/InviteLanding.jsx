@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../lib/axios";
 import { inviteApi } from "../lib/api";
+import { getAuthMe } from "../lib/authMe";
 
 const InviteLanding = () => {
   const [params] = useSearchParams();
@@ -19,7 +20,7 @@ const InviteLanding = () => {
       try {
         const [previewResult, authResult] = await Promise.allSettled([
           inviteApi.preview(token),
-          api.get("/auth/me"),
+          getAuthMe(),
         ]);
         if (previewResult.status === "fulfilled") setPreview(previewResult.value.data);
         else setError(previewResult.reason?.response?.data?.error || "Invitation could not be loaded.");

@@ -85,4 +85,27 @@ const sendVerificationEmail = async ({ email, verificationUrl }) => {
   });
 };
 
-module.exports = { normalizeEmail, sendEmail, sendInviteEmail, sendVerificationEmail };
+const sendPasswordResetEmail = async ({ email, resetUrl }) => {
+  await sendEmail({
+    to: email,
+    subject: "Reset your TeamTask password",
+    html: `<p>Use this link to reset your password:</p><p><a href="${resetUrl}">Reset password</a></p><p>This link expires soon.</p>`,
+  });
+};
+
+const sendPasswordChangedEmail = async ({ email }) => {
+  await sendEmail({
+    to: email,
+    subject: "Your TeamTask password changed",
+    html: `<p>Your password was changed successfully. If this was not you, contact support immediately.</p>`,
+  });
+};
+
+module.exports = {
+  normalizeEmail,
+  sendEmail,
+  sendInviteEmail,
+  sendVerificationEmail,
+  sendPasswordResetEmail,
+  sendPasswordChangedEmail,
+};

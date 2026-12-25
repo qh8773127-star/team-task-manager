@@ -44,3 +44,20 @@ test("session-scoped SSE close does not publish to another session", () => {
   assert.equal(writesB.length > 0, true);
   sse.closeAll();
 });
+
+test("CORS allows exact frontend origin and rejects disallowed origin", async () => {
+  const allowed = process.env.FRONTEND_URL || "http://localhost:5173";
+  const allowedResponse = await request(app)
+    .options("/api/auth/me")
+    .set("Origin", allowed)
+    .set("Access-Control-Request-Method", "GET");
+  assert.equal([200, 204].includes(allowedResponse.status), true);
+  assert.equal(allowedResponse.headers["access-control-allow-origin"], allowed);
+  assert.equal(allowedResponse.headers["access-control-allow-credentials"], "true");
+
+  const rejected = await request(app)
+    .get("/api/auth/me")
+    .set("Origin", "https://evil.example");
+  assert.equal(rejected.status, 403);
+  assert.equal(rejected.headers["access-control-allow-origin"], undefined);
+});

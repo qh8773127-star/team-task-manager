@@ -3,6 +3,8 @@ import toast from "react-hot-toast";
 import api from "../lib/axios";
 import { notificationApi } from "../lib/api";
 import { useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../config/env";
+import { getAuthMe, clearAuthMeCache } from "../lib/authMe";
 
 const NotificationContext = createContext(null);
 
@@ -53,15 +55,14 @@ export const NotificationProvider = ({ children }) => {
     let disposed = false;
     const connect = async () => {
       try {
-        await api.get("/auth/me");
+        await getAuthMe();
       } catch {
         stoppedRef.current = true;
         return;
       }
       if (disposed || stoppedRef.current) return;
       await sync(1);
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-      const source = new EventSource(`${apiUrl}/notifications/stream`, { withCredentials: true });
+      const source = new EventSource(`${API_BASE_URL}/notifications/stream`, { withCredentials: true });
       sourceRef.current = source;
 
       source.onopen = () => {
@@ -81,7 +82,7 @@ export const NotificationProvider = ({ children }) => {
         const delay = Math.min(30_000, 1000 * (2 ** (retryRef.current - 1)));
         window.setTimeout(async () => {
           try {
-            await api.get("/auth/me");
+            await getAuthMe({ force: true });
             if (!disposed) connect();
           } catch (error) {
             if (error.response?.status === 401) stoppedRef.current = true;
@@ -152,6 +153,7 @@ export const NotificationProvider = ({ children }) => {
     try {
       await api.post("/auth/logout");
     } finally {
+      clearAuthMeCache();
       setNotifications([]);
       setUnreadCount(0);
       setPage(1);

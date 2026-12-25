@@ -16,8 +16,8 @@ const registerSchema = z.object({
 
   password: z
     .string()
-    .min(6, "Password must be at least 6 characters")
-    .max(50, "Password must be less than 50 characters"),
+    .min(10, "Password must be at least 10 characters")
+    .max(128, "Password must be 128 characters or fewer"),
 });
 
 module.exports = { registerSchema };

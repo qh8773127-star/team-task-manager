@@ -5,11 +5,22 @@ const prisma = require("../config/prisma");
 const passport = require("../config/passport");
 const { registerSchema } = require("../validations/authValidation");
 const { ZodError } = require("zod");
-const { normalizeEmail, sendVerificationEmail } = require("../utils/email");
+const {
+  normalizeEmail,
+  sendVerificationEmail,
+  sendPasswordResetEmail,
+  sendPasswordChangedEmail,
+} = require("../utils/email");
 const sse = require("../services/sseService");
 const { SESSION_COOKIE_NAME, getSessionCookieOptions } = require("../config/sessionCookie");
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+
+const getClearCookieOptions = () => {
+  const options = { ...getSessionCookieOptions() };
+  delete options.name;
+  return options;
+};
 
 const safeReturnTo = (value) => {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return null;
@@ -124,31 +135,120 @@ const register = async (req, res, next) => {
   }
 };
 
-const login = (req, res, next) => {
+const login = async (req, res, next) => {
   res.set("Cache-Control", "no-store");
-  passport.authenticate("local", (err, user, info) => {
-    if (err) return next(err);
-    if (!user) return res.status(401).json({ error: info?.message || "Invalid email or password" });
-    req.session.regenerate((regenerateErr) => {
-      if (regenerateErr) return next(regenerateErr);
-      req.logIn(user, (loginErr) => {
-        if (loginErr) return next(loginErr);
-        req.session.save((saveErr) => {
-          if (saveErr) return next(saveErr);
-          return res.status(200).json({
-            message: "Logged in successfully",
-            user: {
-              id: user.id,
-              name: user.name,
-              email: user.email,
-              emailVerified: Boolean(user.email_verified_at || user.email_verified || user.emailVerified),
-              emailVerifiedAt: user.email_verified_at || null,
-            },
-          });
+  const email = normalizeEmail(req.body?.email);
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!email || password.length < 1 || password.length > 128) {
+    return res.status(400).json({ code: "VALIDATION_ERROR", error: "Enter a valid email and password." });
+  }
+
+  const dummyHash = "$2b$12$C6UzMDM.H6dfI/f/IKcEe.c9Q8Xq2yZ7p5qkYv5e1ZtQyQvYQeTMe";
+  let user = await prisma.user.findUnique({ where: { email } });
+  const candidateHash = user?.password || dummyHash;
+  const passwordMatches = await bcrypt.compare(password, candidateHash);
+
+  if (!user) {
+    await prisma.authAuditLog.create({
+      data: {
+        emailHash: crypto.createHash("sha256").update(email).digest("hex"),
+        event: "LOGIN_FAILED",
+        ipAddress: req.ip,
+        userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+        requestId: req.requestId,
+      },
+    }).catch(() => null);
+    return res.status(401).json({ code: "INVALID_CREDENTIALS", error: "Invalid email or password." });
+  }
+
+  if (user.lockedUntil && user.lockedUntil > new Date()) {
+    return res.status(429).json({
+      code: "LOGIN_LOCKED",
+      error: "Too many failed attempts. Try again later.",
+      retryAfterSeconds: Math.ceil((user.lockedUntil.getTime() - Date.now()) / 1000),
+    });
+  }
+  if (!user.isActive) {
+    return res.status(403).json({ code: "ACCOUNT_DISABLED", error: "This account is disabled." });
+  }
+  if (!passwordMatches) {
+    const attempts = user.failedLoginAttempts + 1;
+    const shouldLock = attempts >= 5;
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        failedLoginAttempts: attempts,
+        lockedUntil: shouldLock ? new Date(Date.now() + 15 * 60 * 1000) : null,
+      },
+    });
+    await prisma.authAuditLog.create({
+      data: {
+        userId: user.id,
+        emailHash: crypto.createHash("sha256").update(email).digest("hex"),
+        event: shouldLock ? "LOGIN_LOCKED" : "LOGIN_FAILED",
+        ipAddress: req.ip,
+        userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+        requestId: req.requestId,
+      },
+    }).catch(() => null);
+    return res.status(shouldLock ? 429 : 401).json({
+      code: shouldLock ? "LOGIN_LOCKED" : "INVALID_CREDENTIALS",
+      error: shouldLock ? "Too many failed attempts. Try again later." : "Invalid email or password.",
+    });
+  }
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date() },
+  });
+  req.session.regenerate((regenerateErr) => {
+    if (regenerateErr) return next(regenerateErr);
+    req.logIn(user, (loginErr) => {
+      if (loginErr) return next(loginErr);
+      req.session.sessionVersion = user.sessionVersion;
+      req.session.authTime = Date.now();
+      req.session.absoluteExpiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+      req.session.save(async (saveErr) => {
+        if (saveErr) return next(saveErr);
+        const sidHash = crypto.createHash("sha256").update(req.sessionID).digest("hex");
+        await prisma.userSession.upsert({
+          where: { sidHash },
+          create: {
+            sidHash,
+            userId: user.id,
+            userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+            ipAddress: req.ip,
+            expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          },
+          update: { lastActiveAt: new Date(), revokedAt: null },
+        }).catch(() => null);
+        await prisma.authAuditLog.create({
+          data: {
+            userId: user.id,
+            emailHash: crypto.createHash("sha256").update(email).digest("hex"),
+            event: "LOGIN_SUCCESS",
+            ipAddress: req.ip,
+            userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+            requestId: req.requestId,
+          },
+        }).catch(() => null);
+        return res.status(200).json({
+          message: "Logged in successfully",
+          user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            emailVerified: Boolean(user.emailVerifiedAt),
+            emailVerifiedAt: user.emailVerifiedAt,
+            isActive: user.isActive,
+            createdAt: user.createdAt,
+            lastLoginAt: new Date(),
+            passwordChangedAt: user.passwordChangedAt,
+          },
         });
       });
     });
-  })(req, res, next);
+  });
 };
 
 const logout = (req, res, next) => {
@@ -160,7 +260,27 @@ const logout = (req, res, next) => {
 
   const finish = (error) => {
     res.clearCookie(SESSION_COOKIE_NAME, clearOptions);
-    if (sessionId) sse.closeSession(sessionId);
+    if (sessionId) {
+      const sidHash = crypto.createHash("sha256").update(sessionId).digest("hex");
+      prisma.userSession.updateMany({
+        where: { sidHash },
+        data: { revokedAt: new Date() },
+      }).catch(() => null);
+    }
+    if (userId) {
+      prisma.authAuditLog.create({
+        data: {
+          userId,
+          event: "LOGOUT",
+          ipAddress: req.ip,
+          userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+          requestId: req.requestId,
+        },
+      }).catch(() => null);
+    }
+    if (sessionId) {
+      sse.closeSession(crypto.createHash("sha256").update(sessionId).digest("hex"));
+    }
     if (error) {
       console.error("Session logout store failure", { userId, sessionId, error: error.message });
       return res.status(500).json({
@@ -186,14 +306,30 @@ const logout = (req, res, next) => {
 const getMe = (req, res) => {
   res.set("Cache-Control", "no-store");
   if (!req.user) return res.status(401).json({ error: "Not authenticated" });
-  const emailVerifiedAt = req.user.email_verified_at || req.user.emailVerifiedAt || null;
-  return res.status(200).json({
-    user: {
-      ...req.user,
-      emailVerified: Boolean(emailVerifiedAt),
-      emailVerifiedAt,
-    },
-  });
+  prisma.user.findUnique({ where: { id: req.user.id } }).then((user) => {
+    if (!user || !user.isActive ||
+      !req.session?.absoluteExpiresAt ||
+      req.session.absoluteExpiresAt <= Date.now() ||
+      req.session.sessionVersion !== user.sessionVersion) {
+      return req.session?.destroy(() => {
+        res.clearCookie(SESSION_COOKIE_NAME, getClearCookieOptions());
+        return res.status(401).json({ code: "SESSION_INVALID", error: "Session expired or revoked." });
+      });
+    }
+    return res.status(200).json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        emailVerified: Boolean(user.emailVerifiedAt),
+        emailVerifiedAt: user.emailVerifiedAt,
+        isActive: user.isActive,
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt,
+        passwordChangedAt: user.passwordChangedAt,
+      },
+    });
+  }).catch(() => res.status(500).json({ code: "SERVER_ERROR", error: "Server error" }));
 };
 
 const getAllUsers = async (req, res) => {
@@ -396,6 +532,231 @@ const resendVerification = async (req, res) => {
   });
 };
 
+const logoutAll = async (req, res) => {
+  if (!req.user) return res.status(401).json({ code: "UNAUTHORIZED", error: "Not authenticated." });
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: req.user.id },
+      data: { sessionVersion: { increment: 1 } },
+    });
+    await tx.userSession.updateMany({
+      where: { userId: req.user.id, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    await tx.authAuditLog.create({
+      data: {
+        userId: req.user.id,
+        event: "LOGOUT_ALL",
+        ipAddress: req.ip,
+        userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+        requestId: req.requestId,
+      },
+    });
+  });
+  sse.closeUser(req.user.id);
+  res.clearCookie(SESSION_COOKIE_NAME, getClearCookieOptions());
+  req.session?.destroy(() => res.status(200).json({ ok: true }));
+};
+
+const listSessions = async (req, res) => {
+  if (!req.user) return res.status(401).json({ code: "UNAUTHORIZED", error: "Not authenticated." });
+  const sidHash = req.sessionID
+    ? crypto.createHash("sha256").update(req.sessionID).digest("hex")
+    : null;
+  const sessions = await prisma.userSession.findMany({
+    where: {
+      userId: req.user.id,
+      revokedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { lastActiveAt: "desc" },
+  });
+  return res.json({
+    sessions: sessions.map((session) => ({
+      id: session.id,
+      deviceLabel: String(session.userAgent || "Unknown device").slice(0, 80),
+      maskedIp: session.ipAddress ? `${String(session.ipAddress).split(".").slice(0, 3).join(".")}.***` : null,
+      createdAt: session.createdAt,
+      lastActiveAt: session.lastActiveAt,
+      isCurrent: session.sidHash === sidHash,
+    })),
+  });
+};
+
+const revokeSession = async (req, res) => {
+  const session = await prisma.userSession.findUnique({ where: { id: req.params.sessionId } });
+  if (!session) return res.status(404).json({ code: "NOT_FOUND", error: "Session not found." });
+  if (session.userId !== req.user.id) return res.status(403).json({ code: "FORBIDDEN", error: "Forbidden." });
+  await prisma.userSession.update({
+    where: { id: session.id },
+    data: { revokedAt: new Date() },
+  });
+  sse.closeSession(session.sidHash);
+  await prisma.authAuditLog.create({
+    data: {
+      userId: req.user.id,
+      event: "SESSION_REVOKED",
+      ipAddress: req.ip,
+      userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+      requestId: req.requestId,
+    },
+  }).catch(() => null);
+  return res.json({ ok: true });
+};
+
+const forgotPassword = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const email = normalizeEmail(req.body?.email);
+  if (!email) return res.status(200).json({ message: "If an account exists, a password reset email will be sent." });
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (user) {
+    let rawToken;
+    await prisma.$transaction(async (tx) => {
+      await tx.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      rawToken = crypto.randomBytes(32).toString("hex");
+      await tx.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: hashToken(rawToken),
+          expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+        },
+      });
+      await tx.authAuditLog.create({
+        data: {
+          userId: user.id,
+          emailHash: hashToken(email),
+          event: "PASSWORD_RESET_REQUESTED",
+          ipAddress: req.ip,
+          userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+          requestId: req.requestId,
+        },
+      });
+    });
+    const resetUrl = `${process.env.FRONTEND_URL?.split(",")[0].replace(/\/+$/, "") || "http://localhost:5173"}/reset-password?token=${rawToken}`;
+    await sendPasswordResetEmail({ email, resetUrl }).catch((error) =>
+      console.error("Password reset email failed:", error.message),
+    );
+  }
+  return res.status(200).json({ message: "If an account exists, a password reset email will be sent." });
+};
+
+const resetPassword = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+  const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+  if (!token) return res.status(400).json({ code: "INVALID_TOKEN", error: "Reset token is required." });
+  if (newPassword.length < 10 || newPassword.length > 128) {
+    return res.status(400).json({ code: "VALIDATION_ERROR", error: "Password must be 10 to 128 characters." });
+  }
+  const now = new Date();
+  const tokenHash = hashToken(token);
+  let userId;
+  try {
+    await prisma.$transaction(async (tx) => {
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: { tokenHash, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) {
+        const existing = await tx.passwordResetToken.findUnique({ where: { tokenHash } });
+        if (!existing) throw Object.assign(new Error("Invalid reset token"), { status: 400, code: "INVALID_TOKEN" });
+        if (existing.usedAt) throw Object.assign(new Error("Reset token already used"), { status: 409, code: "TOKEN_ALREADY_USED" });
+        throw Object.assign(new Error("Reset token expired"), { status: 410, code: "TOKEN_EXPIRED" });
+      }
+      const reset = await tx.passwordResetToken.findUnique({ where: { tokenHash } });
+      userId = reset.userId;
+      const salt = await bcrypt.genSalt(12);
+      const passwordHash = await bcrypt.hash(newPassword, salt);
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          password: passwordHash,
+          passwordChangedAt: now,
+          sessionVersion: { increment: 1 },
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+      await tx.passwordResetToken.updateMany({
+        where: { userId, usedAt: null },
+        data: { usedAt: now },
+      });
+      await tx.userSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.authAuditLog.create({
+        data: {
+          userId,
+          event: "PASSWORD_RESET_COMPLETED",
+          ipAddress: req.ip,
+          userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+          requestId: req.requestId,
+        },
+      });
+    });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ code: error.code, error: error.message });
+    throw error;
+  }
+  sse.closeUser(userId);
+  if (userId) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (user) await sendPasswordChangedEmail({ email: user.email }).catch(() => null);
+  }
+  return res.json({ ok: true });
+};
+
+const changePassword = async (req, res) => {
+  if (!req.user) return res.status(401).json({ code: "UNAUTHORIZED", error: "Not authenticated." });
+  const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+  const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+  if (newPassword.length < 10 || newPassword.length > 128) {
+    return res.status(400).json({ code: "VALIDATION_ERROR", error: "Password must be 10 to 128 characters." });
+  }
+  const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+  if (!user || !(await bcrypt.compare(currentPassword, user.password))) {
+    return res.status(401).json({ code: "INVALID_PASSWORD", error: "Current password is incorrect." });
+  }
+  if (await bcrypt.compare(newPassword, user.password)) {
+    return res.status(400).json({ code: "PASSWORD_REUSED", error: "New password must differ from the current password." });
+  }
+  const now = new Date();
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.user.update({
+      where: { id: user.id },
+      data: {
+        password: passwordHash,
+        passwordChangedAt: now,
+        sessionVersion: { increment: 1 },
+      },
+    });
+    await tx.userSession.updateMany({
+      where: { userId: user.id, sidHash: { not: crypto.createHash("sha256").update(req.sessionID).digest("hex") }, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    await tx.authAuditLog.create({
+      data: {
+        userId: user.id,
+        event: "PASSWORD_CHANGED",
+        ipAddress: req.ip,
+        userAgent: String(req.headers["user-agent"] || "").slice(0, 500),
+        requestId: req.requestId,
+      },
+    });
+    return result;
+  });
+  req.session.sessionVersion = updated.sessionVersion;
+  req.session.save(() => null);
+  await sendPasswordChangedEmail({ email: user.email }).catch(() => null);
+  return res.json({ ok: true });
+};
+
 module.exports = {
   register,
   login,
@@ -404,4 +765,10 @@ module.exports = {
   getAllUsers,
   verifyEmail,
   resendVerification,
+  logoutAll,
+  listSessions,
+  revokeSession,
+  forgotPassword,
+  resetPassword,
+  changePassword,
 };

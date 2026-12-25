@@ -8,11 +8,12 @@ import { useEffect, useState } from "react";
 import api from "../lib/axios";
 import VerificationBanner from "../components/VerificationBanner";
 import PendingTeamInvites from "../components/PendingTeamInvites";
+import { getAuthMe } from "../lib/authMe";
 
 const Dashboard = () => {
   const [authUser, setAuthUser] = useState(null);
   useEffect(() => {
-    api.get("/auth/me").then(({ data }) => setAuthUser(data.user)).catch(() => null);
+    getAuthMe().then(({ data }) => setAuthUser(data.user)).catch(() => null);
   }, []);
   const {
     teams,

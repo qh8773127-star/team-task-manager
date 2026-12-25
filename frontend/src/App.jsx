@@ -8,6 +8,9 @@ import { NotificationProvider } from "./context/NotificationProvider";
 import InviteLanding from "./pages/InviteLanding";
 import VerifyEmail from "./pages/VerifyEmail";
 import PendingInvites from "./pages/PendingInvites";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import SecuritySettings from "./pages/SecuritySettings";
 
 function App() {
   return (
@@ -16,6 +19,9 @@ function App() {
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/security" element={<ProtectedRoute><SecuritySettings /></ProtectedRoute>} />
         <Route path="/register" element={<Register />} />
         <Route path="/invites/accept" element={<InviteLanding />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
