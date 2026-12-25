@@ -5,11 +5,12 @@ const normalizeOrigin = (origin) =>
 
 const getSessionCookieOptions = () => {
   const production = process.env.NODE_ENV === "production";
+  const cookieMode = String(process.env.COOKIE_MODE || "proxy").toLowerCase();
   const options = {
     name: SESSION_COOKIE_NAME,
     httpOnly: true,
     secure: production,
-    sameSite: production ? "none" : "lax",
+    sameSite: production && cookieMode === "cross-site" ? "none" : "lax",
     path: "/",
   };
   if (process.env.SESSION_COOKIE_DOMAIN) {

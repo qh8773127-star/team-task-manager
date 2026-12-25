@@ -10,6 +10,7 @@ const envSchema = z.object({
   SESSION_SECRET: z.string().min(32),
   FRONTEND_URL: z.string().min(1),
   COOKIE_DOMAIN: z.string().optional(),
+  COOKIE_MODE: z.enum(["proxy", "cross-site"]).default("proxy"),
   EMAIL_PROVIDER: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
   BREVO_API_KEY: z.string().optional(),

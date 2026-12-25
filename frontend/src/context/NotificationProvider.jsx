@@ -3,7 +3,6 @@ import toast from "react-hot-toast";
 import api from "../lib/axios";
 import { notificationApi } from "../lib/api";
 import { useNavigate } from "react-router-dom";
-import { API_BASE_URL } from "../config/env";
 import { getAuthMe, clearAuthMeCache } from "../lib/authMe";
 
 const NotificationContext = createContext(null);
@@ -53,44 +52,20 @@ export const NotificationProvider = ({ children }) => {
 
   useEffect(() => {
     let disposed = false;
-    const connect = async () => {
+    let pollTimer = null;
+    const startPolling = async () => {
       try {
         await getAuthMe();
-      } catch {
-        stoppedRef.current = true;
+      } catch (error) {
+        if (error.response?.status === 401) stoppedRef.current = true;
+        if (!disposed) pollTimer = window.setTimeout(startPolling, 20_000);
         return;
       }
       if (disposed || stoppedRef.current) return;
       await sync(1);
-      const source = new EventSource(`${API_BASE_URL}/notifications/stream`, { withCredentials: true });
-      sourceRef.current = source;
-
-      source.onopen = () => {
-        retryRef.current = 0;
-        sync(1);
-      };
-      const handleLiveEvent = (event) => {
-        const payload = JSON.parse(event.data);
-        sync(1);
-        toast(payload.message || payload.title || "New notification");
-      };
-      source.addEventListener("notification", handleLiveEvent);
-      source.onerror = () => {
-        source.close();
-        retryRef.current += 1;
-        if (stoppedRef.current || isLoggingOut || retryRef.current > 8) return;
-        const delay = Math.min(30_000, 1000 * (2 ** (retryRef.current - 1)));
-        window.setTimeout(async () => {
-          try {
-            await getAuthMe({ force: true });
-            if (!disposed) connect();
-          } catch (error) {
-            if (error.response?.status === 401) stoppedRef.current = true;
-          }
-        }, delay);
-      };
+      pollTimer = window.setTimeout(startPolling, 20_000);
     };
-    connect();
+    startPolling();
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") sync(1);
@@ -122,6 +97,7 @@ export const NotificationProvider = ({ children }) => {
     window.addEventListener("storage", onStorage);
     return () => {
       disposed = true;
+      if (pollTimer) window.clearTimeout(pollTimer);
       sourceRef.current?.close();
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisibility);

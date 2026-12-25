@@ -23,7 +23,7 @@ if (import.meta.env.PROD) {
     throw new Error("VITE_API_URL is required when the browser origin is unavailable.");
   }
 } else {
-  const devFallback = ["http:", "", "localhost:5000"].join("//");
+  const devFallback = `http://${window.location.hostname}:5000`;
   API_ORIGIN = normalizeHttpUrl(rawApiUrl || devFallback);
 }
 
