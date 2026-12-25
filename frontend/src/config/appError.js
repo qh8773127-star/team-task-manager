@@ -4,7 +4,7 @@ export const renderConfigurationError = (error) => (
       <section style="max-width:520px;padding:24px;border:1px solid #fecaca;border-radius:12px;background:white">
         <h1 style="color:#b91c1c">Application configuration error</h1>
         <p>${String(error?.message || error).replace(/[<>&]/g, "")}</p>
-        <p>Set VITE_API_URL to the HTTPS Render backend URL and rebuild the frontend.</p>
+        <p>Set VITE_API_URL only when deploying this frontend to a separate backend origin. Vercel services may use same-origin routing.</p>
       </section>
     </main>`
 );

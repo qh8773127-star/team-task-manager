@@ -75,6 +75,32 @@ DATABASE_URL (PostgreSQL connection string)
 SESSION_SECRET (Secret used to sign session cookies)
 FRONTEND_URL (Comma-separated exact frontend origins)
 TEAM_INVITE_EXPIRY_DAYS (Invite lifetime in days; defaults to 7)
+## Vercel multi-service deployment
+
+The repository root includes `vercel.json` with two services:
+
+- `backend`: Express service rooted at `backend`
+- `frontend`: Vite service rooted at `frontend`
+
+`/api/*` routes to the backend service and all other routes route to the frontend.
+The frontend uses same-origin `/api` paths, so `VITE_API_URL` is normally unnecessary
+inside this Vercel services project.
+
+Deploy by linking/importing the repository at the repository root, then set shared
+production environment variables for the project:
+
+- `DATABASE_URL`
+- `SESSION_SECRET`
+- `FRONTEND_URL` (the exact Vercel production and/or preview frontend origins)
+- `TEAM_INVITE_EXPIRY_DAYS`
+- `EMAIL_PROVIDER`, `EMAIL_FROM`, and provider credentials
+
+Run database migrations once for the deployed database:
+
+```bash
+cd backend
+npx prisma migrate deploy
+```
 EMAIL_PROVIDER (resend, brevo, smtp, or console for development)
 RESEND_API_KEY (Required for the Resend provider)
 BREVO_API_KEY (Required for the Brevo provider)

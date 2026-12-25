@@ -12,11 +12,16 @@ const normalizeHttpUrl = (value) => {
 
 let API_ORIGIN;
 if (import.meta.env.PROD) {
-  if (!rawApiUrl) throw new Error("VITE_API_URL is required in production.");
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(rawApiUrl)) {
+  if (rawApiUrl && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(rawApiUrl)) {
     throw new Error("VITE_API_URL cannot point to localhost in production.");
   }
-  API_ORIGIN = normalizeHttpUrl(rawApiUrl);
+  if (rawApiUrl) {
+    API_ORIGIN = normalizeHttpUrl(rawApiUrl);
+  } else if (typeof window !== "undefined") {
+    API_ORIGIN = window.location.origin;
+  } else {
+    throw new Error("VITE_API_URL is required when the browser origin is unavailable.");
+  }
 } else {
   const devFallback = ["http:", "", "localhost:5000"].join("//");
   API_ORIGIN = normalizeHttpUrl(rawApiUrl || devFallback);
