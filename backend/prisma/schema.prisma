@@ -29,6 +29,8 @@ enum NotificationType {
   TASK_COMMENT
   TASK_MENTION
   TASK_ASSIGNED
+  TASK_BLOCKED
+  TASK_UNBLOCKED
 }
 
 enum TaskActivityAction {
@@ -39,6 +41,12 @@ enum TaskActivityAction {
   DUE_DATE_CHANGED
   TITLE_CHANGED
   DESCRIPTION_UPDATED
+  TASK_BLOCKED
+  TASK_UNBLOCKED
+  SUBTASK_ADDED
+  SUBTASK_COMPLETED
+  SUBTASK_REOPENED
+  SUBTASK_REMOVED
 }
 
 model User {
@@ -69,6 +77,9 @@ model User {
   authAuditLogs AuthAuditLog[]
   taskComments TaskComment[]
   taskActivities TaskActivity[]
+  blockedTasks Task[] @relation("TaskBlockedBy")
+  completedSubtasks TaskSubtask[] @relation("SubtaskCompletedBy")
+  createdSubtasks TaskSubtask[] @relation("SubtaskCreatedBy")
 
   @@map("users")
 }
@@ -125,6 +136,10 @@ model Task {
   priority    String   @default("MEDIUM") @db.VarChar(50)
   dueDate     DateTime? @map("due_date") @db.Date
   position    Float @default(1024)
+  isBlocked   Boolean @default(false) @map("is_blocked")
+  blockedReason String? @map("blocked_reason") @db.VarChar(500)
+  blockedAt DateTime? @map("blocked_at")
+  blockedById String? @map("blocked_by_id") @db.Uuid
   teamId      String   @map("team_id") @db.Uuid
   assigneeId  String?  @map("assignee_id") @db.Uuid
   creatorId   String   @map("creator_id") @db.Uuid
@@ -137,9 +152,12 @@ model Task {
   comments TaskComment[]
   activities TaskActivity[]
   taskNotifications Notification[] @relation("TaskNotification")
+  blockedBy User? @relation("TaskBlockedBy", fields: [blockedById], references: [id], onDelete: SetNull)
+  subtasks TaskSubtask[]
 
   @@map("tasks")
   @@index([teamId, status, position, id])
+  @@index([teamId, isBlocked])
 }
 
 model TaskComment {
@@ -158,6 +176,26 @@ model TaskComment {
   @@index([taskId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([taskId, deletedAt])
   @@map("TaskComment")
+}
+
+model TaskSubtask {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  taskId        String   @map("task_id") @db.Uuid
+  title         String   @db.VarChar(200)
+  isCompleted   Boolean  @default(false) @map("is_completed")
+  completedAt   DateTime? @map("completed_at")
+  completedById String?  @map("completed_by_id") @db.Uuid
+  position      Float @default(1024)
+  createdById   String?  @map("created_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  completedBy User? @relation("SubtaskCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  createdBy User? @relation("SubtaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([taskId, position, id])
+  @@map("TaskSubtask")
 }
 
 model TaskActivity {

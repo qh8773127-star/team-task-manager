@@ -2,6 +2,7 @@ const prisma = require("../config/prisma");
 const { z, ZodError } = require("zod");
 const sse = require("../services/sseService");
 const { getTimezoneTodayYMD, taskDueYMD } = require("../utils/myTasksDate");
+const { getSubtaskProgressMap } = require("../utils/subtaskProgress");
 
 const statuses = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"];
 const priorities = ["LOW", "MEDIUM", "HIGH"];
@@ -19,6 +20,7 @@ const boardQuerySchema = z.object({
   due: z.enum(["overdue", "today", "upcoming", "no_due_date"]).optional(),
   tz: z.string().trim().max(100).optional().default("UTC"),
   doneLimit: z.coerce.number().int().min(1).max(100).optional().default(50),
+  blocked: z.enum(["true", "false"]).optional(),
 });
 
 const getTeamBoard = async (req, res) => {
@@ -71,6 +73,8 @@ const getTeamBoard = async (req, res) => {
       where.dueDate = { lt: new Date(`${todayYMD}T00:00:00.000Z`) };
       where.status = { not: "DONE" };
     }
+    if (query.blocked === "true") where.isBlocked = true;
+    if (query.blocked === "false") where.isBlocked = false;
     if (query.due === "upcoming") where.dueDate = { gt: new Date(`${todayYMD}T00:00:00.000Z`) };
   }
 
@@ -79,12 +83,14 @@ const getTeamBoard = async (req, res) => {
     include: {
       assignee: { select: { id: true, name: true } },
       creator: { select: { id: true, name: true } },
+      blockedBy: { select: { id: true, name: true } },
       _count: { select: { comments: { where: { deletedAt: null } } } },
     },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
   });
 
   const doneTasks = tasks.filter((task) => task.status === "DONE");
+  const progressMap = await getSubtaskProgressMap(prisma, tasks.map((task) => task.id));
   const columns = {};
   for (const status of statuses) {
     const items = status === "DONE"
@@ -106,6 +112,11 @@ const getTeamBoard = async (req, res) => {
       commentCount: task._count.comments,
       updatedAt: task.updatedAt,
       createdAt: task.createdAt,
+      isBlocked: task.isBlocked,
+      blockedReason: task.blockedReason,
+      blockedAt: task.blockedAt,
+      blockedBy: task.blockedBy ? { id: task.blockedBy.id, name: task.blockedBy.name } : null,
+      subtaskProgress: progressMap.get(task.id) || { completed: 0, total: 0 },
     }));
   }
 
@@ -209,9 +220,20 @@ const moveTask = async (req, res) => {
       }
 
       const oldStatus = target.status;
+      let autoUnblocked = false;
+      if (body.status === "DONE" && target.isBlocked) autoUnblocked = true;
       const updated = await tx.task.update({
         where: { id: taskId },
-        data: { status: body.status, position: newPosition },
+        data: {
+          status: body.status,
+          position: newPosition,
+          ...(autoUnblocked ? {
+            isBlocked: false,
+            blockedReason: null,
+            blockedAt: null,
+            blockedById: null,
+          } : {}),
+        },
       });
       if (oldStatus !== body.status) {
         await tx.taskActivity.create({
@@ -220,6 +242,16 @@ const moveTask = async (req, res) => {
             actorId: req.user.id,
             action: "STATUS_CHANGED",
             metadata: { from: oldStatus, to: body.status },
+          },
+        });
+      }
+      if (autoUnblocked) {
+        await tx.taskActivity.create({
+          data: {
+            taskId,
+            actorId: req.user.id,
+            action: "TASK_UNBLOCKED",
+            metadata: { previousReason: target.blockedReason, clearedBy: "task_completed" },
           },
         });
       }

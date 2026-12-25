@@ -16,6 +16,12 @@ const activityText = (item) => {
       return metadata.to ? `${actor} changed due date from ${metadata.from || "None"} → ${metadata.to}` : `${actor} removed due date`;
     case "TITLE_CHANGED": return `${actor} renamed this task`;
     case "DESCRIPTION_UPDATED": return `${actor} updated description`;
+    case "TASK_BLOCKED": return `${actor} blocked this task${metadata.reason ? `: "${metadata.reason}"` : ""}`;
+    case "TASK_UNBLOCKED": return `${actor} unblocked this task${metadata.clearedBy === "task_completed" ? " automatically when marked Done" : ""}`;
+    case "SUBTASK_ADDED": return `${actor} added subtask "${metadata.title || "Untitled"}"`;
+    case "SUBTASK_COMPLETED": return `${actor} completed subtask "${metadata.title || "Untitled"}"`;
+    case "SUBTASK_REOPENED": return `${actor} reopened subtask "${metadata.title || "Untitled"}"`;
+    case "SUBTASK_REMOVED": return `${actor} removed subtask "${metadata.title || "Untitled"}"`;
     default: return `${actor} updated this task`;
   }
 };
@@ -33,6 +39,12 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
   const [editBody, setEditBody] = useState("");
   const [currentUser, setCurrentUser] = useState(null);
   const [canModerate, setCanModerate] = useState(false);
+  const [subtasks, setSubtasks] = useState([]);
+  const [subtaskProgress, setSubtaskProgress] = useState({ completed: 0, total: 0 });
+  const [subtaskTitle, setSubtaskTitle] = useState("");
+  const [blockReason, setBlockReason] = useState(task?.blockedReason || "");
+  const [showBlockForm, setShowBlockForm] = useState(false);
+  const [subtaskBusy, setSubtaskBusy] = useState(new Set());
 
   const load = async (nextCursor = null, append = false) => {
     if (!task?.id) return;
@@ -53,6 +65,10 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
   useEffect(() => {
     if (!task) return;
     const timer = window.setTimeout(() => load(), 0);
+    taskApi.subtasks(task.id).then(({ data }) => {
+      setSubtasks(data.items);
+      setSubtaskProgress(data.progress);
+    }).catch(() => null);
     Promise.all([getAuthMe(), teamApi.getTeamMembers(teamId)])
       .then(([auth, members]) => {
         setCurrentUser(auth.data.user);
@@ -104,6 +120,96 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
     }
   };
 
+  const refreshSubtasks = async () => {
+    try {
+      const { data } = await taskApi.subtasks(task.id);
+      setSubtasks(data.items);
+      setSubtaskProgress(data.progress);
+      onTaskUpdated?.();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to refresh checklist.");
+    }
+  };
+
+  const setBlocked = async (isBlocked) => {
+    if (isBlocked && (blockReason.trim().length < 3 || blockReason.trim().length > 500)) {
+      toast.error("Blocked reason must be 3 to 500 characters.");
+      return;
+    }
+    try {
+      await taskApi.block(task.id, isBlocked ? { isBlocked: true, reason: blockReason } : { isBlocked: false });
+      setShowBlockForm(false);
+      await load();
+      onTaskUpdated?.();
+      toast.success(isBlocked ? "Task blocked" : "Task unblocked");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to update blocked status.");
+    }
+  };
+
+  const addSubtask = async () => {
+    if (!subtaskTitle.trim()) return;
+    try {
+      await taskApi.createSubtask(task.id, { title: subtaskTitle });
+      setSubtaskTitle("");
+      await refreshSubtasks();
+      await load();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to add subtask.");
+    }
+  };
+
+  const toggleSubtask = async (subtask) => {
+    if (subtaskBusy.has(subtask.id)) return;
+    setSubtaskBusy((current) => new Set(current).add(subtask.id));
+    const snapshot = subtasks;
+    setSubtasks((items) => items.map((item) => item.id === subtask.id
+      ? { ...item, isCompleted: !item.isCompleted }
+      : item));
+    try {
+      await taskApi.updateSubtask(task.id, subtask.id, { isCompleted: !subtask.isCompleted });
+      await refreshSubtasks();
+      await load();
+    } catch (err) {
+      setSubtasks(snapshot);
+      toast.error(err.response?.data?.error || "Failed to update subtask.");
+    } finally {
+      setSubtaskBusy((current) => {
+        const next = new Set(current);
+        next.delete(subtask.id);
+        return next;
+      });
+    }
+  };
+
+  const deleteSubtask = async (subtask) => {
+    try {
+      await taskApi.deleteSubtask(task.id, subtask.id);
+      await refreshSubtasks();
+      await load();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to remove subtask.");
+    }
+  };
+
+  const moveSubtask = async (subtask, direction) => {
+    const index = subtasks.findIndex((item) => item.id === subtask.id);
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= subtasks.length) return;
+    const target = subtasks[targetIndex];
+    const after = direction < 0 ? subtasks[targetIndex - 1] || null : target;
+    const before = direction < 0 ? target : subtasks[targetIndex + 1] || null;
+    try {
+      await taskApi.moveSubtask(task.id, subtask.id, {
+        afterSubtaskId: after?.id || null,
+        beforeSubtaskId: before?.id || null,
+      });
+      await refreshSubtasks();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to reorder subtask.");
+    }
+  };
+
   if (!task) return null;
   return (
     <div className="fixed inset-0 z-[60] flex justify-end bg-slate-950/30" role="dialog" aria-modal="true">
@@ -124,6 +230,57 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
               </button>
             ))}
           </div>
+        </div>
+
+        {task.isBlocked && (
+          <div className="mx-5 mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
+            <p className="font-semibold text-amber-900">Blocked</p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-amber-900">{task.blockedReason}</p>
+            <button onClick={() => setBlocked(false)} className="mt-3 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-900">Unblock Task</button>
+            <button onClick={() => setShowBlockForm(true)} className="ml-2 mt-3 rounded-lg px-3 py-2 text-sm font-semibold text-amber-800">Edit Reason</button>
+          </div>
+        )}
+        {!task.isBlocked && task.status !== "DONE" && (
+          showBlockForm ? (
+            <div className="mx-5 mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <textarea value={blockReason} onChange={(e) => setBlockReason(e.target.value)} maxLength={500} rows={3} placeholder="Why is this task blocked?" className="w-full rounded-lg border border-amber-200 px-3 py-2 text-sm" />
+              <div className="mt-2 flex items-center justify-between">
+                <span className="text-xs text-amber-700">{blockReason.length}/500</span>
+                <div className="flex gap-2">
+                  <button onClick={() => setShowBlockForm(false)} className="rounded border px-3 py-1.5 text-sm">Cancel</button>
+                  <button onClick={() => setBlocked(true)} className="rounded bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white">Block Task</button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <button onClick={() => setShowBlockForm(true)} className="mx-5 mt-4 rounded-lg border border-amber-300 px-3 py-2 text-sm font-semibold text-amber-800">Mark as Blocked</button>
+          )
+        )}
+
+        <div className="mx-5 mt-5 rounded-xl border border-slate-200 p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-slate-900">Checklist</h3>
+            <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{subtaskProgress.completed}/{subtaskProgress.total}</span>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-blue-600" style={{ width: `${subtaskProgress.total ? (subtaskProgress.completed / subtaskProgress.total) * 100 : 0}%` }} />
+          </div>
+          <div className="mt-4 space-y-2">
+            {subtasks.map((subtask) => (
+              <div key={subtask.id} className="flex items-center gap-2 rounded-lg border border-slate-100 px-3 py-2">
+                <input type="checkbox" checked={subtask.isCompleted} disabled={subtaskBusy.has(subtask.id)} onChange={() => toggleSubtask(subtask)} />
+                <span className={`flex-1 whitespace-pre-wrap break-words text-sm ${subtask.isCompleted ? "text-slate-400 line-through" : "text-slate-700"}`}>{subtask.title}</span>
+                <button onClick={() => moveSubtask(subtask, -1)} className="text-xs text-slate-500" aria-label="Move subtask up">↑</button>
+                <button onClick={() => moveSubtask(subtask, 1)} className="text-xs text-slate-500" aria-label="Move subtask down">↓</button>
+                <button onClick={() => deleteSubtask(subtask)} className="text-xs text-red-600">Remove</button>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex gap-2">
+            <input value={subtaskTitle} onChange={(e) => setSubtaskTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addSubtask(); }} maxLength={200} placeholder="Add a subtask..." className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <button onClick={addSubtask} disabled={subtaskProgress.total >= 50} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Add</button>
+          </div>
+          {subtaskProgress.total >= 50 && <p className="mt-2 text-xs text-red-600">50/50 subtask limit reached.</p>}
         </div>
 
         <div className="px-5 py-5">

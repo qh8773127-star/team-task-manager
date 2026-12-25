@@ -28,6 +28,12 @@ export const taskApi = {
   updateComment: (taskId, commentId, body) => api.patch(`/tasks/${taskId}/comments/${commentId}`, { body }),
   deleteComment: (taskId, commentId) => api.delete(`/tasks/${taskId}/comments/${commentId}`),
   move: (taskId, data) => api.patch(`/tasks/${taskId}/move`, data),
+  block: (taskId, data) => api.patch(`/tasks/${taskId}/block`, data),
+  subtasks: (taskId) => api.get(`/tasks/${taskId}/subtasks`),
+  createSubtask: (taskId, data) => api.post(`/tasks/${taskId}/subtasks`, data),
+  updateSubtask: (taskId, subtaskId, data) => api.patch(`/tasks/${taskId}/subtasks/${subtaskId}`, data),
+  moveSubtask: (taskId, subtaskId, data) => api.patch(`/tasks/${taskId}/subtasks/${subtaskId}/move`, data),
+  deleteSubtask: (taskId, subtaskId) => api.delete(`/tasks/${taskId}/subtasks/${subtaskId}`),
 };
 
 export const inviteApi = {

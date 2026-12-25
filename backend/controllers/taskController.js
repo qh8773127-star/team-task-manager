@@ -113,7 +113,24 @@ const getTasks = async (req, res) => {
 const getTask = async (req, res) => {
   const access = await assertTaskAccess(req.params.id, req.user.id);
   if (!access) return res.status(404).json({ code: "NOT_FOUND", error: "Task not found." });
-  return res.json(access.task);
+  const fullTask = await prisma.task.findUnique({
+    where: { id: access.task.id },
+    include: {
+      blockedBy: { select: { id: true, name: true } },
+      subtasks: {
+        include: {
+          completedBy: { select: { id: true, name: true } },
+          createdBy: { select: { id: true, name: true } },
+        },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      },
+    },
+  });
+  const completed = fullTask.subtasks.filter((item) => item.isCompleted).length;
+  return res.json({
+    ...fullTask,
+    subtaskProgress: { completed, total: fullTask.subtasks.length },
+  });
 };
 
 const updateTask = async (req, res) => {
@@ -144,6 +161,12 @@ const updateTask = async (req, res) => {
       const activities = [];
       if (next.status !== undefined && next.status !== current.status) {
         activities.push({ action: "STATUS_CHANGED", metadata: { from: current.status, to: next.status } });
+      }
+      if (next.status === "DONE" && current.isBlocked) {
+        activities.push({
+          action: "TASK_UNBLOCKED",
+          metadata: { previousReason: current.blockedReason, clearedBy: "task_completed" },
+        });
       }
       if (next.priority !== undefined && next.priority !== current.priority) {
         activities.push({ action: "PRIORITY_CHANGED", metadata: { from: current.priority, to: next.priority } });
@@ -194,6 +217,12 @@ const updateTask = async (req, res) => {
       const data = {};
       for (const key of ["title", "description", "status", "priority", "assigneeId", "dueDate"]) {
         if (next[key] !== undefined) data[key] = next[key];
+      }
+      if (next.status === "DONE" && current.isBlocked) {
+        data.isBlocked = false;
+        data.blockedReason = null;
+        data.blockedAt = null;
+        data.blockedById = null;
       }
       if (data.description === undefined) delete data.description;
       const saved = await tx.task.update({ where: { id: current.id }, data });

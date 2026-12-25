@@ -74,6 +74,13 @@ const MyTasks = () => {
 
   const updateStatus = async (task, nextStatus) => {
     if (pendingIds.has(task.id) || task.status === nextStatus) return;
+    if (nextStatus === "DONE" && task.subtaskProgress) {
+      const { completed, total } = task.subtaskProgress;
+      if (total > 0 && completed < total &&
+          !window.confirm(`${completed} of ${total} subtasks are still incomplete. Mark as Done anyway?`)) {
+        return;
+      }
+    }
     setPendingIds((current) => new Set(current).add(task.id));
     const snapshot = data;
     try {
@@ -115,11 +122,12 @@ const MyTasks = () => {
             {data && <p className="mt-2 text-sm text-slate-500">Today · {data.todayYMD} · {data.timezone}</p>}
           </div>
           {data && (
-            <div className="flex flex-wrap gap-2">
+            <div id="blocked-summary" className="flex flex-wrap gap-2">
               <button onClick={() => document.getElementById("overdue")?.scrollIntoView({ behavior: "smooth" })} className="rounded-full bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700">Overdue {data.counts.overdue}</button>
               <button onClick={() => document.getElementById("dueToday")?.scrollIntoView({ behavior: "smooth" })} className="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700">Due Today {data.counts.dueToday}</button>
               <button onClick={() => document.getElementById("inReview")?.scrollIntoView({ behavior: "smooth" })} className="rounded-full bg-violet-50 px-3 py-1.5 text-sm font-semibold text-violet-700">In Review {data.counts.inReview}</button>
               <button onClick={() => document.getElementById("upcoming")?.scrollIntoView({ behavior: "smooth" })} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">Upcoming {data.counts.upcoming}</button>
+              <button onClick={() => document.getElementById("blocked-summary")?.scrollIntoView({ behavior: "smooth" })} className="rounded-full bg-amber-100 px-3 py-1.5 text-sm font-semibold text-amber-800">Blocked {data.counts.blocked}</button>
             </div>
           )}
         </div>
@@ -173,6 +181,8 @@ const MyTasks = () => {
                               <span className={`rounded-full px-2 py-1 text-xs font-semibold ${priorityClass[task.priority] || priorityClass.MEDIUM}`}>{task.priority}</span>
                               {task.isOverdue && task.status === "IN_REVIEW" && <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-semibold text-red-700">In Review · Overdue</span>}
                               {task.isOverdue && task.status !== "IN_REVIEW" && <span className="text-xs font-semibold text-red-600">Overdue</span>}
+                              {task.isBlocked && <span title={task.blockedReason || ""} className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Blocked</span>}
+                              {task.subtaskProgress?.total > 0 && <span className={`rounded-full px-2 py-1 text-xs ${task.subtaskProgress.completed === task.subtaskProgress.total ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"}`}>✓ {task.subtaskProgress.completed}/{task.subtaskProgress.total}</span>}
                             </div>
                             <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
                               <span className="rounded-full bg-slate-100 px-2 py-1">{task.team.name}</span>

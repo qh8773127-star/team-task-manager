@@ -20,6 +20,8 @@ const Card = ({ task, onOpen, onMove, moving }) => {
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
             <span className="rounded-full bg-slate-100 px-2 py-1 font-semibold">{task.priority}</span>
             {task.assignee ? <span className="rounded-full bg-blue-50 px-2 py-1 text-blue-700">{task.assignee.name}</span> : <span className="text-slate-400">Unassigned</span>}
+            {task.isBlocked && <span title={task.blockedReason || ""} className="rounded-full border-l-4 border-amber-500 bg-amber-100 px-2 py-1 font-semibold text-amber-800">Blocked</span>}
+            {task.subtaskProgress?.total > 0 && <span className={`rounded-full px-2 py-1 ${task.subtaskProgress.completed === task.subtaskProgress.total ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"}`}>✓ {task.subtaskProgress.completed}/{task.subtaskProgress.total}</span>}
             {task.dueDate && <span className={`rounded-full px-2 py-1 ${task.status !== "DONE" && task.isOverdue ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`}>{task.status === "IN_REVIEW" && task.isOverdue ? "In Review · Overdue" : new Date(task.dueDate).toISOString().slice(0, 10)}</span>}
             {task.commentCount > 0 && <span className="text-slate-500">{task.commentCount} comments</span>}
           </div>
@@ -80,6 +82,7 @@ const KanbanBoard = ({ teamId, teamMembers = [], onTaskUpdated }) => {
     assignee: params.get("assignee") || "",
     priority: params.get("priority") || "",
     due: params.get("due") || "",
+    blocked: params.get("blocked") || "",
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
   }), [debouncedSearch, params]);
 
@@ -123,10 +126,17 @@ const KanbanBoard = ({ teamId, teamMembers = [], onTaskUpdated }) => {
     setParams(next, { replace: true });
   }, [debouncedSearch]);
 
-  const activeFilterCount = ["assignee", "priority", "due"].filter((key) => params.get(key)).length + (debouncedSearch ? 1 : 0);
+  const activeFilterCount = ["assignee", "priority", "due", "blocked"].filter((key) => params.get(key)).length + (debouncedSearch ? 1 : 0);
 
   const moveTask = async (task, nextStatus, afterTaskId = null, beforeTaskId = null) => {
     if (!board || movingIds.has(task.id) || task.status === nextStatus && !afterTaskId && !beforeTaskId) return;
+    if (nextStatus === "DONE" && task.subtaskProgress) {
+      const { completed, total } = task.subtaskProgress;
+      if (total > 0 && completed < total &&
+          !window.confirm(`${completed} of ${total} subtasks are still incomplete. Mark as Done anyway?`)) {
+        return;
+      }
+    }
     setMovingIds((current) => new Set(current).add(task.id));
     const snapshot = board;
     const optimistic = structuredClone(board);
@@ -191,6 +201,7 @@ const KanbanBoard = ({ teamId, teamMembers = [], onTaskUpdated }) => {
         <select value={params.get("due") || ""} onChange={(e) => setFilter("due", e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
           <option value="">All due dates</option><option value="overdue">Overdue</option><option value="today">Due Today</option><option value="upcoming">Upcoming</option><option value="no_due_date">No Due Date</option>
         </select>
+        <button onClick={() => setFilter("blocked", params.get("blocked") === "true" ? "" : "true")} className={`rounded-lg border px-3 py-2 text-sm ${params.get("blocked") === "true" ? "border-amber-400 bg-amber-100 text-amber-900" : "border-slate-300 text-slate-700"}`}>Blocked only</button>
         {activeFilterCount > 0 && <button onClick={clearFilters} className="rounded-lg border px-3 py-2 text-sm text-blue-600">Clear filters <span className="ml-1 rounded-full bg-blue-100 px-1.5">{activeFilterCount}</span></button>}
       </div>
       {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}<button onClick={load} className="ml-3 font-bold underline">Retry</button></div>}

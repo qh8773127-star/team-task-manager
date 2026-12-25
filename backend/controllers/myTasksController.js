@@ -1,6 +1,7 @@
 const prisma = require("../config/prisma");
 const { z, ZodError } = require("zod");
 const { getTimezoneTodayYMD, taskDueYMD, classifyMyTask } = require("../utils/myTasksDate");
+const { getSubtaskProgressMap } = require("../utils/subtaskProgress");
 
 const statusSchema = z.enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]);
 const prioritySchema = z.enum(["LOW", "MEDIUM", "HIGH"]);
@@ -71,6 +72,7 @@ const getMyTasks = async (req, res) => {
     select: { id: true, name: true },
     orderBy: { name: "asc" },
   });
+  const progressMap = await getSubtaskProgressMap(prisma, tasks.map((task) => task.id));
 
   const buckets = {
     overdue: [],
@@ -104,6 +106,10 @@ const getMyTasks = async (req, res) => {
       commentCount: task._count.comments,
       updatedAt: task.updatedAt,
       createdAt: task.createdAt,
+      isBlocked: task.isBlocked,
+      blockedReason: task.blockedReason,
+      blockedAt: task.blockedAt,
+      subtaskProgress: progressMap.get(task.id) || { completed: 0, total: 0 },
     };
     buckets[bucket].push(item);
   }
@@ -151,6 +157,9 @@ const getMyTasks = async (req, res) => {
     upcoming: buckets.upcoming.length,
     noDueDate: buckets.noDueDate.length,
     completed: buckets.completed.length,
+    blocked: tasks.filter((task) =>
+      task.status !== "DONE" && task.isBlocked,
+    ).length,
     activeTotal: buckets.overdue.length + buckets.dueToday.length + buckets.inReview.length +
       buckets.upcoming.length + buckets.noDueDate.length,
   };
