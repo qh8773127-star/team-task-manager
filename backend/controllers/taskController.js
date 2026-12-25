@@ -45,6 +45,10 @@ const createTask = async (req, res) => {
       ? await prisma.user.findUnique({ where: { id: data.assignee_id }, select: { id: true, name: true } })
       : null;
     const created = await prisma.$transaction(async (tx) => {
+      const bottom = await tx.task.aggregate({
+        where: { teamId: data.team_id, status: data.status || "TODO" },
+        _max: { position: true },
+      });
       const task = await tx.task.create({
         data: {
           title: data.title,
@@ -55,6 +59,7 @@ const createTask = async (req, res) => {
           status: data.status || "TODO",
           priority: data.priority || "MEDIUM",
           dueDate: data.due_date ? new Date(`${data.due_date}T00:00:00.000Z`) : null,
+          position: (bottom._max.position ?? 0) + 1024,
         },
       });
       await tx.taskActivity.create({

@@ -9,9 +9,11 @@ import PendingTeamInvites from "../components/PendingTeamInvites";
 import TaskDetailDrawer from "../components/TaskDetailDrawer";
 import { taskApi } from "../lib/api";
 import toast from "react-hot-toast";
+import KanbanBoard from "../components/KanbanBoard";
 
 const Dashboard = () => {
   const [openTask, setOpenTask] = useState(null);
+  const [viewMode, setViewMode] = useState("list");
   useEffect(() => {
     const taskId = new URLSearchParams(window.location.search).get("taskId");
     if (!taskId) return;
@@ -231,6 +233,21 @@ const Dashboard = () => {
                 </select>
               </div>
             )}
+            {selectedTeam && (
+              <div className="flex justify-end">
+                <div className="flex rounded-lg border border-slate-200 bg-white p-1">
+                  <button onClick={() => setViewMode("list")} className={`rounded-md px-3 py-1.5 text-sm ${viewMode === "list" ? "bg-slate-800 text-white" : "text-slate-600"}`}>List</button>
+                  <button onClick={() => setViewMode("board")} className={`rounded-md px-3 py-1.5 text-sm ${viewMode === "board" ? "bg-slate-800 text-white" : "text-slate-600"}`}>Board</button>
+                </div>
+              </div>
+            )}
+            {selectedTeam && viewMode === "board" ? (
+              <KanbanBoard
+                teamId={selectedTeam}
+                teamMembers={teamMembers}
+                onTaskUpdated={refreshTeams}
+              />
+            ) : (
             <div className="flex flex-col gap-3">
               {isFetchingTasks ? (
                 <div className="flex items-center justify-center gap-3 py-12 bg-white rounded-xl border border-slate-200 shadow-sm">
@@ -258,6 +275,7 @@ const Dashboard = () => {
                 ))
               )}
             </div>
+            )}
 
           </div>
         </div>

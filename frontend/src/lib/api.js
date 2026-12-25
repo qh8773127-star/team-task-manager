@@ -12,6 +12,7 @@ export const teamApi = {
   addMember: (teamId, email) => api.post(`/teams/${teamId}/members`, { email }),
   getTeamMembers: (teamId) => api.get(`/teams/${teamId}/members`),
   removeMember: (teamId, userId) => api.delete(`/teams/${teamId}/members/${userId}`),
+  board: (teamId, params, signal) => api.get(`/teams/${teamId}/tasks`, { params, signal }),
 };
 
 export const taskApi = {
@@ -26,6 +27,7 @@ export const taskApi = {
   createComment: (taskId, data) => api.post(`/tasks/${taskId}/comments`, data),
   updateComment: (taskId, commentId, body) => api.patch(`/tasks/${taskId}/comments/${commentId}`, { body }),
   deleteComment: (taskId, commentId) => api.delete(`/tasks/${taskId}/comments/${commentId}`),
+  move: (taskId, data) => api.patch(`/tasks/${taskId}/move`, data),
 };
 
 export const inviteApi = {

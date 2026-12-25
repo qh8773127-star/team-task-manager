@@ -124,6 +124,7 @@ model Task {
   status      String   @default("TODO") @db.VarChar(50)
   priority    String   @default("MEDIUM") @db.VarChar(50)
   dueDate     DateTime? @map("due_date") @db.Date
+  position    Float @default(1024)
   teamId      String   @map("team_id") @db.Uuid
   assigneeId  String?  @map("assignee_id") @db.Uuid
   creatorId   String   @map("creator_id") @db.Uuid
@@ -138,6 +139,7 @@ model Task {
   taskNotifications Notification[] @relation("TaskNotification")
 
   @@map("tasks")
+  @@index([teamId, status, position, id])
 }
 
 model TaskComment {
