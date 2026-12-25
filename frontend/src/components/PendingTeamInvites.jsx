@@ -28,7 +28,8 @@ const PendingTeamInvites = ({ teamId }) => {
   };
 
   useEffect(() => {
-    load();
+    const timer = window.setTimeout(() => load(), 0);
+    return () => window.clearTimeout(timer);
   }, [teamId, status, page]);
 
   const resend = async (inviteId) => {

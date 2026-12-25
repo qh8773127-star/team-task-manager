@@ -128,6 +128,7 @@ model Task {
   assigneeId  String?  @map("assignee_id") @db.Uuid
   creatorId   String   @map("creator_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
 
   team     Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
   assignee User? @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)

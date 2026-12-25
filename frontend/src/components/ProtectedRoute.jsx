@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import api from "../lib/axios";
 import { getAuthMe } from "../lib/authMe";
 
 const ProtectedRoute = ({ children }) => {

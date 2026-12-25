@@ -16,7 +16,10 @@ const SecuritySettings = () => {
       toast.error(error.response?.data?.error || "Could not load sessions.");
     }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => load(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const changePassword = async (event) => {
     event.preventDefault();

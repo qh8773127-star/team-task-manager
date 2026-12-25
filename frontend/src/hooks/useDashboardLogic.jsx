@@ -1,12 +1,10 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { authApi, teamApi, inviteApi } from "../lib/api";
+import { teamApi, inviteApi } from "../lib/api";
 import { useTasks } from "./useTasks";
 import { useNotifications } from "../context/NotificationProvider";
 
 export const useDashboardLogic = () => {
-  const navigate = useNavigate();
   const { logout: logoutSession, isLoggingOut } = useNotifications();
   const {
     teams,
@@ -18,7 +16,6 @@ export const useDashboardLogic = () => {
     createTask,
     deleteTask,
     updateTaskStatus,
-    addTeamMember,
     fetchTeamMembers,
     refreshTeams,
   } = useTasks();

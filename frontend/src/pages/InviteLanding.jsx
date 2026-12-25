@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import api from "../lib/axios";
 import { inviteApi } from "../lib/api";
 import { getAuthMe } from "../lib/authMe";
 

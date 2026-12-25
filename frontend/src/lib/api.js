@@ -15,6 +15,7 @@ export const teamApi = {
 };
 
 export const taskApi = {
+  my: (params, signal) => api.get("/tasks/my", { params, signal }),
   get: (taskId) => api.get(`/tasks/${taskId}`),
   getByTeam: (teamId) => api.get(`/tasks?team_id=${teamId}`),
   create: (data) => api.post("/tasks", data),

@@ -11,6 +11,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import SecuritySettings from "./pages/SecuritySettings";
 import LandingPage from "./pages/LandingPage";
+import MyTasks from "./pages/MyTasks";
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/my-tasks" element={<ProtectedRoute><MyTasks /></ProtectedRoute>} />
       </Routes>
     </NotificationProvider>
   );

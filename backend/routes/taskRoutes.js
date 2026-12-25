@@ -4,6 +4,7 @@ const { createTask, getTasks, getTask, updateTask, deleteTask } = require('../co
 const { protect } = require('../middlewares/authMiddleware');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { createComment, updateComment, deleteComment, timeline } = require('../controllers/taskCommentsController');
+const { getMyTasks } = require('../controllers/myTasksController');
 
 router.use(protect); 
 
@@ -17,6 +18,7 @@ const commentLimiter = rateLimit({
 
 router.post('/', createTask);
 router.get('/', getTasks);
+router.get('/my', getMyTasks);
 router.get('/:id', getTask);
 router.put('/:id', updateTask);
 router.delete('/:id', deleteTask);

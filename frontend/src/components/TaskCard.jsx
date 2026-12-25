@@ -20,6 +20,7 @@ const TaskCard = ({ task, onUpdateStatus, onDelete, users, onOpen }) => {
           >
             <option value="TODO">TODO</option>
             <option value="IN_PROGRESS">IN PROGRESS</option>
+            <option value="IN_REVIEW">IN REVIEW</option>
             <option value="DONE">DONE</option>
           </select>
           <button

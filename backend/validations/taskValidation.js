@@ -5,7 +5,7 @@ const taskSchema = z.object({
   description: z.string().optional(),
   team_id: z.string().uuid("Invalid team ID"),
   assignee_id: z.string().optional().nullable(), 
-  status: z.enum(['TODO', 'IN_PROGRESS', 'DONE']).optional(),
+  status: z.enum(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE']).optional(),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
   due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 });
@@ -13,7 +13,7 @@ const taskSchema = z.object({
 const taskUpdateSchema = z.object({
   title: z.string().trim().min(2).max(255).optional(),
   description: z.string().max(10000).transform((value) => value.trim()).optional(),
-  status: z.enum(['TODO', 'IN_PROGRESS', 'DONE']).optional(),
+  status: z.enum(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE']).optional(),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
   assignee_id: z.string().uuid().nullable().optional(),
   due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),

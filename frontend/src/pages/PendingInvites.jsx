@@ -4,7 +4,6 @@ import { inviteApi } from "../lib/api";
 
 const PendingInvites = () => {
   const [items, setItems] = useState([]);
-  const [canAccept, setCanAccept] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState({});
@@ -23,7 +22,8 @@ const PendingInvites = () => {
   };
 
   useEffect(() => {
-    load();
+    const timer = window.setTimeout(() => load(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const resolve = async (inviteId, action) => {
@@ -55,7 +55,7 @@ const PendingInvites = () => {
                   <p className="text-xs text-slate-500 mt-1">Expires {new Date(item.expiresAt).toLocaleString()}</p>
                 </div>
                 <div className="flex gap-2">
-                  <button disabled={!canAccept || busy[item.id]} onClick={() => resolve(item.id, "accept")} className="bg-green-600 text-white rounded-lg px-3 py-2 text-sm disabled:opacity-50">Accept</button>
+                  <button disabled={busy[item.id]} onClick={() => resolve(item.id, "accept")} className="bg-green-600 text-white rounded-lg px-3 py-2 text-sm disabled:opacity-50">Accept</button>
                   <button disabled={busy[item.id]} onClick={() => resolve(item.id, "reject")} className="border rounded-lg px-3 py-2 text-sm disabled:opacity-50">Reject</button>
                 </div>
               </div>

@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import toast from "react-hot-toast";
 import api from "../lib/axios";
 import { notificationApi } from "../lib/api";
 import { useNavigate } from "react-router-dom";
@@ -14,7 +13,6 @@ export const NotificationProvider = ({ children }) => {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const sourceRef = useRef(null);
-  const retryRef = useRef(0);
   const stoppedRef = useRef(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 

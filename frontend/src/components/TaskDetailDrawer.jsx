@@ -52,7 +52,7 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
 
   useEffect(() => {
     if (!task) return;
-    load();
+    const timer = window.setTimeout(() => load(), 0);
     Promise.all([getAuthMe(), teamApi.getTeamMembers(teamId)])
       .then(([auth, members]) => {
         setCurrentUser(auth.data.user);
@@ -60,6 +60,7 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
         setCanModerate(member?.role === "OWNER" || member?.role === "ADMIN");
       })
       .catch(() => null);
+    return () => window.clearTimeout(timer);
   }, [task?.id, filter]);
 
   const submitComment = async () => {
@@ -69,6 +70,7 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
       await taskApi.createComment(task.id, { body });
       setBody("");
       await load();
+      onTaskUpdated?.();
       toast.success("Comment added");
     } catch (err) {
       toast.error(err.response?.data?.error || "Failed to add comment");
@@ -83,6 +85,7 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
       await taskApi.updateComment(task.id, commentId, editBody);
       setEditingId(null);
       await load();
+      onTaskUpdated?.();
       toast.success("Comment updated");
     } catch (err) {
       toast.error(err.response?.data?.error || "Failed to update comment");
@@ -94,6 +97,7 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
     try {
       await taskApi.deleteComment(task.id, commentId);
       await load();
+      onTaskUpdated?.();
       toast.success("Comment deleted");
     } catch (err) {
       toast.error(err.response?.data?.error || "Failed to delete comment");

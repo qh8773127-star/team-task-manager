@@ -5,15 +5,12 @@ import Navbar from "../components/Navbar";
 import ViewMembersModal from "../components/ViewMembersModal"; 
 import { useDashboardLogic } from "../hooks/useDashboardLogic";
 import { useEffect, useState } from "react";
-import api from "../lib/axios";
 import PendingTeamInvites from "../components/PendingTeamInvites";
-import { getAuthMe } from "../lib/authMe";
 import TaskDetailDrawer from "../components/TaskDetailDrawer";
 import { taskApi } from "../lib/api";
 import toast from "react-hot-toast";
 
 const Dashboard = () => {
-  const [authUser, setAuthUser] = useState(null);
   const [openTask, setOpenTask] = useState(null);
   useEffect(() => {
     const taskId = new URLSearchParams(window.location.search).get("taskId");
@@ -21,9 +18,6 @@ const Dashboard = () => {
     taskApi.get(taskId)
       .then(({ data }) => setOpenTask(data))
       .catch(() => toast.error("This task is no longer available"));
-  }, []);
-  useEffect(() => {
-    getAuthMe().then(({ data }) => setAuthUser(data.user)).catch(() => null);
   }, []);
   const {
     teams,

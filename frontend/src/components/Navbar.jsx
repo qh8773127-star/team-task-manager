@@ -26,9 +26,11 @@ const Navbar = ({ onLogout, onTeamAccepted, isLoggingOut }) => {
     <nav className="bg-white shadow-sm px-4 py-3 md:px-6 sticky top-0 z-50">
       <div className="max-w-6xl mx-auto flex justify-between items-center">
 
-        <h1 className="text-lg md:text-xl font-bold text-blue-600">
-          TeamTask
-        </h1>
+        <div className="flex items-center gap-5">
+          <h1 className="text-lg md:text-xl font-bold text-blue-600">TeamTask</h1>
+          <Link to="/dashboard" className="hidden text-sm font-medium text-slate-600 hover:text-blue-600 md:block">Dashboard</Link>
+          <Link to="/my-tasks" className="text-sm font-bold text-blue-700 hover:text-blue-800">My Tasks</Link>
+        </div>
         <div className="relative" ref={menuRef}>
           <div className="inline-flex mr-2 align-middle">
             <NotificationBell onTeamAccepted={onTeamAccepted} />
