@@ -13,6 +13,7 @@ import SecuritySettings from "./pages/SecuritySettings";
 import LandingPage from "./pages/LandingPage";
 import MyTasks from "./pages/MyTasks";
 import PublicShare from "./pages/PublicShare";
+import TeamWorkload from "./pages/TeamWorkload";
 
 function App() {
   return (
@@ -38,6 +39,7 @@ function App() {
           }
         />
         <Route path="/my-tasks" element={<ProtectedRoute><MyTasks /></ProtectedRoute>} />
+        <Route path="/teams/:teamId/workload" element={<ProtectedRoute><TeamWorkload /></ProtectedRoute>} />
       </Routes>
     </NotificationProvider>
   );

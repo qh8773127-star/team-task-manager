@@ -6,6 +6,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { createComment, updateComment, deleteComment, timeline } = require('../controllers/taskCommentsController');
 const { getMyTasks } = require('../controllers/myTasksController');
 const { setTaskBlock, getSubtasks, createSubtask, updateSubtask, moveSubtask, deleteSubtask } = require('../controllers/taskChecklistController');
+const { listLinks, createLink, deleteLink } = require('../controllers/taskLinkController');
 const { moveTask } = require('../controllers/kanbanController');
 
 router.use(protect); 
@@ -28,6 +29,9 @@ router.post('/:taskId/subtasks', createSubtask);
 router.patch('/:taskId/subtasks/:subtaskId/move', moveSubtask);
 router.patch('/:taskId/subtasks/:subtaskId', updateSubtask);
 router.delete('/:taskId/subtasks/:subtaskId', deleteSubtask);
+router.get('/:taskId/links', listLinks);
+router.post('/:taskId/links', createLink);
+router.delete('/:taskId/links/:linkId', deleteLink);
 router.get('/:id', getTask);
 router.put('/:id', updateTask);
 router.delete('/:id', deleteTask);

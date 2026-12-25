@@ -162,6 +162,12 @@ const updateTask = async (req, res) => {
       if (next.status !== undefined && next.status !== current.status) {
         activities.push({ action: "STATUS_CHANGED", metadata: { from: current.status, to: next.status } });
       }
+      if (next.status === "DONE" && current.status !== "DONE") {
+        next.completedAt = new Date();
+      }
+      if (next.status && next.status !== "DONE" && current.status === "DONE") {
+        next.completedAt = null;
+      }
       if (next.status === "DONE" && current.isBlocked) {
         activities.push({
           action: "TASK_UNBLOCKED",
@@ -218,6 +224,7 @@ const updateTask = async (req, res) => {
       for (const key of ["title", "description", "status", "priority", "assigneeId", "dueDate"]) {
         if (next[key] !== undefined) data[key] = next[key];
       }
+      if (Object.prototype.hasOwnProperty.call(next, "completedAt")) data.completedAt = next.completedAt;
       if (next.status === "DONE" && current.isBlocked) {
         data.isBlocked = false;
         data.blockedReason = null;

@@ -22,6 +22,8 @@ const activityText = (item) => {
     case "SUBTASK_COMPLETED": return `${actor} completed subtask "${metadata.title || "Untitled"}"`;
     case "SUBTASK_REOPENED": return `${actor} reopened subtask "${metadata.title || "Untitled"}"`;
     case "SUBTASK_REMOVED": return `${actor} removed subtask "${metadata.title || "Untitled"}"`;
+    case "LINK_ADDED": return `${actor} added link "${metadata.label || "Deliverable"}" (${metadata.hostname || "link"})`;
+    case "LINK_REMOVED": return `${actor} removed link "${metadata.label || "Deliverable"}" (${metadata.hostname || "link"})`;
     default: return `${actor} updated this task`;
   }
 };
@@ -45,6 +47,10 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
   const [blockReason, setBlockReason] = useState(task?.blockedReason || "");
   const [showBlockForm, setShowBlockForm] = useState(false);
   const [subtaskBusy, setSubtaskBusy] = useState(new Set());
+  const [links, setLinks] = useState([]);
+  const [linkLabel, setLinkLabel] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkError, setLinkError] = useState("");
 
   const load = async (nextCursor = null, append = false) => {
     if (!task?.id) return;
@@ -69,6 +75,7 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
       setSubtasks(data.items);
       setSubtaskProgress(data.progress);
     }).catch(() => null);
+    taskApi.links(task.id).then(({ data }) => setLinks(data.items)).catch(() => null);
     Promise.all([getAuthMe(), teamApi.getTeamMembers(teamId)])
       .then(([auth, members]) => {
         setCurrentUser(auth.data.user);
@@ -210,6 +217,46 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
     }
   };
 
+  const isSafeHttpUrl = (value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  };
+
+  const addLink = async () => {
+    setLinkError("");
+    if (!linkLabel.trim() || !isSafeHttpUrl(linkUrl)) {
+      setLinkError("Enter a label and a valid HTTP/HTTPS URL.");
+      return;
+    }
+    try {
+      await taskApi.createLink(task.id, { label: linkLabel, url: linkUrl });
+      setLinkLabel("");
+      setLinkUrl("");
+      const { data } = await taskApi.links(task.id);
+      setLinks(data.items);
+      await load();
+      onTaskUpdated?.();
+    } catch (err) {
+      setLinkError(err.response?.data?.error || "Failed to add link.");
+    }
+  };
+
+  const removeLink = async (link) => {
+    if (!window.confirm(`Remove "${link.label}"?`)) return;
+    try {
+      await taskApi.deleteLink(task.id, link.id);
+      setLinks((items) => items.filter((item) => item.id !== link.id));
+      await load();
+      onTaskUpdated?.();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to remove link.");
+    }
+  };
+
   if (!task) return null;
   return (
     <div className="fixed inset-0 z-[60] flex justify-end bg-slate-950/30" role="dialog" aria-modal="true">
@@ -281,6 +328,26 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
             <button onClick={addSubtask} disabled={subtaskProgress.total >= 50} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Add</button>
           </div>
           {subtaskProgress.total >= 50 && <p className="mt-2 text-xs text-red-600">50/50 subtask limit reached.</p>}
+        </div>
+
+        <div className="mx-5 mt-5 rounded-xl border border-slate-200 p-4">
+          <h3 className="font-bold text-slate-900">Deliverables & Proof Links</h3>
+          <div className="mt-3 space-y-2">
+            {links.map((link) => (
+              <div key={link.id} className="flex items-center gap-3 rounded-lg border border-slate-100 px-3 py-2">
+                {isSafeHttpUrl(link.url) ? (
+                  <a href={link.url} target="_blank" rel="noopener noreferrer" className="flex-1 text-sm font-semibold text-blue-700">{link.label} <span className="block text-xs font-normal text-slate-400">{link.hostname}</span></a>
+                ) : <span className="flex-1 text-sm text-slate-500">{link.label}</span>}
+                {(link.createdBy?.id === currentUser?.id || canModerate) && <button onClick={() => removeLink(link)} className="text-xs text-red-600">Remove</button>}
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]">
+            <input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} maxLength={100} placeholder="Label" className="rounded-lg border px-3 py-2 text-sm" />
+            <input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://..." className="rounded-lg border px-3 py-2 text-sm" />
+            <button onClick={addLink} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">Add Link</button>
+          </div>
+          {linkError && <p className="mt-2 text-xs text-red-600">{linkError}</p>}
         </div>
 
         <div className="px-5 py-5">

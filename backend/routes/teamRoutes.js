@@ -4,6 +4,7 @@ const { createTeam, getTeams, deleteTeam, getTeamMembers, addTeamMember, removeT
 const { protect } = require('../middlewares/authMiddleware');
 const { getTeamBoard } = require('../controllers/kanbanController');
 const { listShareLinks, createShareLink, revokeShareLink } = require('../controllers/shareLinkController');
+const { getWorkload } = require('../controllers/workloadController');
 
 router.use(protect); 
 
@@ -13,6 +14,7 @@ router.get('/', getTeams);
 router.get('/:teamId/members', getTeamMembers);
 router.get('/:teamId/tasks', getTeamBoard);
 router.get('/:teamId/share-links', listShareLinks);
+router.get('/:teamId/workload', getWorkload);
 router.post('/:teamId/share-links', createShareLink);
 router.delete('/:teamId/share-links/:linkId', revokeShareLink);
 router.delete('/:id', deleteTeam);

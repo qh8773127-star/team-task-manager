@@ -188,6 +188,7 @@ const MyTasks = () => {
                               <span className="rounded-full bg-slate-100 px-2 py-1">{task.team.name}</span>
                               {task.dueDate && <span>Due {new Date(task.dueDate).toISOString().slice(0,10)}</span>}
                               {task.commentCount > 0 && <span>{task.commentCount} comments</span>}
+                              {task.linkCount > 0 && <span className="text-indigo-700">🔗 {task.linkCount}</span>}
                             </div>
                           </button>
                           <div className="flex items-center gap-2">

@@ -47,6 +47,8 @@ enum TaskActivityAction {
   SUBTASK_COMPLETED
   SUBTASK_REOPENED
   SUBTASK_REMOVED
+  LINK_ADDED
+  LINK_REMOVED
 }
 
 model User {
@@ -81,6 +83,7 @@ model User {
   completedSubtasks TaskSubtask[] @relation("SubtaskCompletedBy")
   createdSubtasks TaskSubtask[] @relation("SubtaskCreatedBy")
   createdShareLinks TeamShareLink[]
+  createdTaskLinks TaskLink[]
 
   @@map("users")
 }
@@ -147,6 +150,7 @@ model Task {
   creatorId   String   @map("creator_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+  completedAt DateTime? @map("completed_at")
 
   team     Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
   assignee User? @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
@@ -156,10 +160,12 @@ model Task {
   taskNotifications Notification[] @relation("TaskNotification")
   blockedBy User? @relation("TaskBlockedBy", fields: [blockedById], references: [id], onDelete: SetNull)
   subtasks TaskSubtask[]
+  taskLinks TaskLink[]
 
   @@map("tasks")
   @@index([teamId, status, position, id])
   @@index([teamId, isBlocked])
+  @@index([teamId, status, completedAt])
 }
 
 model TaskComment {
@@ -213,6 +219,23 @@ model TaskActivity {
 
   @@index([taskId, createdAt(sort: Desc), id(sort: Desc)])
   @@map("TaskActivity")
+}
+
+model TaskLink {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  taskId      String   @map("task_id") @db.Uuid
+  label       String   @db.VarChar(100)
+  url         String   @db.VarChar(2048)
+  provider    String   @db.VarChar(20)
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
+  @@unique([taskId, url])
+  @@map("TaskLink")
 }
 
 model TeamShareLink {

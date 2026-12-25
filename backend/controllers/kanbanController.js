@@ -3,6 +3,7 @@ const { z, ZodError } = require("zod");
 const sse = require("../services/sseService");
 const { getTimezoneTodayYMD, taskDueYMD } = require("../utils/myTasksDate");
 const { getSubtaskProgressMap } = require("../utils/subtaskProgress");
+const { getTaskLinkCountMap } = require("../utils/taskLinkProgress");
 
 const statuses = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"];
 const priorities = ["LOW", "MEDIUM", "HIGH"];
@@ -91,6 +92,7 @@ const getTeamBoard = async (req, res) => {
 
   const doneTasks = tasks.filter((task) => task.status === "DONE");
   const progressMap = await getSubtaskProgressMap(prisma, tasks.map((task) => task.id));
+  const linkCountMap = await getTaskLinkCountMap(prisma, tasks.map((task) => task.id));
   const columns = {};
   for (const status of statuses) {
     const items = status === "DONE"
@@ -117,6 +119,7 @@ const getTeamBoard = async (req, res) => {
       blockedAt: task.blockedAt,
       blockedBy: task.blockedBy ? { id: task.blockedBy.id, name: task.blockedBy.name } : null,
       subtaskProgress: progressMap.get(task.id) || { completed: 0, total: 0 },
+      linkCount: linkCountMap.get(task.id) || 0,
     }));
   }
 
@@ -220,6 +223,9 @@ const moveTask = async (req, res) => {
       }
 
       const oldStatus = target.status;
+      let completedAtUpdate = {};
+      if (body.status === "DONE" && oldStatus !== "DONE") completedAtUpdate.completedAt = new Date();
+      if (body.status !== "DONE" && oldStatus === "DONE") completedAtUpdate.completedAt = null;
       let autoUnblocked = false;
       if (body.status === "DONE" && target.isBlocked) autoUnblocked = true;
       const updated = await tx.task.update({
@@ -227,6 +233,7 @@ const moveTask = async (req, res) => {
         data: {
           status: body.status,
           position: newPosition,
+          ...completedAtUpdate,
           ...(autoUnblocked ? {
             isBlocked: false,
             blockedReason: null,

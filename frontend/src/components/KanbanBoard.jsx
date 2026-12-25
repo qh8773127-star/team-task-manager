@@ -24,6 +24,7 @@ const Card = ({ task, onOpen, onMove, moving }) => {
             {task.subtaskProgress?.total > 0 && <span className={`rounded-full px-2 py-1 ${task.subtaskProgress.completed === task.subtaskProgress.total ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"}`}>✓ {task.subtaskProgress.completed}/{task.subtaskProgress.total}</span>}
             {task.dueDate && <span className={`rounded-full px-2 py-1 ${task.status !== "DONE" && task.isOverdue ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`}>{task.status === "IN_REVIEW" && task.isOverdue ? "In Review · Overdue" : new Date(task.dueDate).toISOString().slice(0, 10)}</span>}
             {task.commentCount > 0 && <span className="text-slate-500">{task.commentCount} comments</span>}
+            {task.linkCount > 0 && <span className="rounded-full bg-indigo-50 px-2 py-1 font-semibold text-indigo-700">🔗 {task.linkCount}</span>}
           </div>
         </button>
       </div>
