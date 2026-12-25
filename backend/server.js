@@ -66,6 +66,25 @@ app.use((req, res, next) => {
   next();
 });
 
+app.get("/health", async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    return res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error("Health check failed:", error.message);
+    return res.status(503).json({ ok: false });
+  }
+});
+app.get("/api/health", async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    return res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error("API health check failed:", error.message);
+    return res.status(503).json({ ok: false });
+  }
+});
+
 // Session Setup
 app.use(
   session({
@@ -93,30 +112,13 @@ app.use(
 app.use(passport.initialize());
 app.use(passport.session());
 
+
 app.use("/api/auth", authRoutes);
 app.use("/api/teams", teamRoutes);
 app.use("/api/tasks", taskRoutes);
-app.use("/api", inviteRoutes);
 app.use("/api", publicRoutes);
+app.use("/api", inviteRoutes);
 
-app.get("/health", async (req, res) => {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    return res.status(200).json({ ok: true });
-  } catch (error) {
-    console.error("Health check failed:", error.message);
-    return res.status(503).json({ ok: false });
-  }
-});
-app.get("/api/health", async (req, res) => {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    return res.status(200).json({ ok: true });
-  } catch (error) {
-    console.error("API health check failed:", error.message);
-    return res.status(503).json({ ok: false });
-  }
-});
 
 // Test route
 app.get("/", (req, res) => {

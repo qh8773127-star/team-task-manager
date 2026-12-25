@@ -83,7 +83,9 @@ export const NotificationProvider = ({ children }) => {
       localStorage.removeItem("userName");
       navigate("/login", { replace: true });
       };
-    } catch {}
+    } catch (error) {
+      void error;
+    }
     const onStorage = (event) => {
       if (event.key !== "auth_logout") return;
       stoppedRef.current = true;
@@ -138,7 +140,9 @@ export const NotificationProvider = ({ children }) => {
         const channel = new BroadcastChannel("auth");
         channel.postMessage({ type: "logout" });
         channel.close();
-      } catch {}
+      } catch (error) {
+        void error;
+      }
       localStorage.setItem("auth_logout", String(Date.now()));
       localStorage.removeItem("auth_logout");
       setIsLoggingOut(false);
@@ -153,4 +157,5 @@ export const NotificationProvider = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useNotifications = () => useContext(NotificationContext);
