@@ -4,6 +4,7 @@ const prisma = require("../config/prisma");
 const { getTimezoneTodayYMD, taskDueYMD } = require("../utils/myTasksDate");
 const { getSubtaskProgressMap } = require("../utils/subtaskProgress");
 const { getTaskLinkCountMap } = require("../utils/taskLinkProgress");
+const { recordTeamAudit } = require("../utils/teamGovernance");
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
@@ -90,7 +91,7 @@ const createShareLink = async (req, res) => {
         },
       });
       if (activeCount >= 5) throw Object.assign(new Error("Share link limit reached"), { code: "SHARE_LINK_LIMIT_REACHED", status: 409 });
-      return tx.teamShareLink.create({
+      const created = await tx.teamShareLink.create({
         data: {
           teamId: req.params.teamId,
           label: body.label,
@@ -102,6 +103,14 @@ const createShareLink = async (req, res) => {
         },
         include: { createdBy: { select: { id: true, name: true } } },
       });
+      await recordTeamAudit(tx, {
+        teamId: req.params.teamId,
+        actorId: req.user.id,
+        action: "SHARE_LINK_CREATED",
+        metadata: { label: body.label, expiresAt: created.expiresAt, showSubtaskProgress: body.showSubtaskProgress, showAssigneeNames: body.showAssigneeNames },
+        req,
+      });
+      return created;
     });
   } catch (error) {
     if (error.status) return res.status(error.status).json({ code: error.code, error: error.message });
@@ -126,9 +135,18 @@ const revokeShareLink = async (req, res) => {
   });
   if (!link) return res.status(404).json({ code: "NOT_FOUND", error: "Share link not found." });
   if (!link.revokedAt) {
-    await prisma.teamShareLink.update({
-      where: { id: link.id },
-      data: { revokedAt: new Date() },
+    await prisma.$transaction(async (tx) => {
+      await tx.teamShareLink.update({
+        where: { id: link.id },
+        data: { revokedAt: new Date() },
+      });
+      await recordTeamAudit(tx, {
+        teamId: req.params.teamId,
+        actorId: req.user.id,
+        action: "SHARE_LINK_REVOKED",
+        metadata: { shareLinkId: link.id, label: link.label },
+        req,
+      });
     });
   }
   return res.json({ ok: true, id: link.id });

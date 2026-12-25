@@ -14,6 +14,8 @@ import LandingPage from "./pages/LandingPage";
 import MyTasks from "./pages/MyTasks";
 import PublicShare from "./pages/PublicShare";
 import TeamWorkload from "./pages/TeamWorkload";
+import TeamMembers from "./pages/TeamMembers";
+import TeamAudit from "./pages/TeamAudit";
 
 function App() {
   return (
@@ -40,6 +42,8 @@ function App() {
         />
         <Route path="/my-tasks" element={<ProtectedRoute><MyTasks /></ProtectedRoute>} />
         <Route path="/teams/:teamId/workload" element={<ProtectedRoute><TeamWorkload /></ProtectedRoute>} />
+        <Route path="/teams/:teamId/members" element={<ProtectedRoute><TeamMembers /></ProtectedRoute>} />
+        <Route path="/teams/:teamId/audit-log" element={<ProtectedRoute><TeamAudit /></ProtectedRoute>} />
       </Routes>
     </NotificationProvider>
   );

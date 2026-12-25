@@ -31,6 +31,9 @@ enum NotificationType {
   TASK_ASSIGNED
   TASK_BLOCKED
   TASK_UNBLOCKED
+  TEAM_ROLE_CHANGED
+  TEAM_REMOVED
+  TEAM_OWNERSHIP_TRANSFERRED
 }
 
 enum TaskActivityAction {
@@ -84,6 +87,8 @@ model User {
   createdSubtasks TaskSubtask[] @relation("SubtaskCreatedBy")
   createdShareLinks TeamShareLink[]
   createdTaskLinks TaskLink[]
+  auditActor TeamAuditLog[] @relation("AuditActor")
+  auditTarget TeamAuditLog[] @relation("AuditTarget")
 
   @@map("users")
 }
@@ -115,6 +120,7 @@ model Team {
   tasks       Task[]
   invitations TeamInvitation[]
   shareLinks TeamShareLink[]
+  auditLogs TeamAuditLog[]
 
   @@map("teams")
 }
@@ -259,6 +265,27 @@ model TeamShareLink {
   @@index([teamId, revokedAt, createdAt])
   @@index([expiresAt])
   @@map("TeamShareLink")
+}
+
+model TeamAuditLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId       String   @map("team_id") @db.Uuid
+  actorId      String?  @map("actor_id") @db.Uuid
+  targetUserId String?  @map("target_user_id") @db.Uuid
+  action       String   @db.VarChar(80)
+  metadata     Json     @default("{}")
+  ipAddress    String?  @map("ip_address") @db.VarChar(64)
+  userAgent    String?  @map("user_agent") @db.VarChar(200)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  targetUser User? @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([teamId, action, createdAt(sort: Desc)])
+  @@index([teamId, actorId])
+  @@map("TeamAuditLog")
 }
 
 model TeamInvitation {

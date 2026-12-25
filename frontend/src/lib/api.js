@@ -14,6 +14,12 @@ export const teamApi = {
   removeMember: (teamId, userId) => api.delete(`/teams/${teamId}/members/${userId}`),
   board: (teamId, params, signal) => api.get(`/teams/${teamId}/tasks`, { params, signal }),
   workload: (teamId, params) => api.get(`/teams/${teamId}/workload`, { params }),
+  membersV2: (teamId) => api.get(`/teams/${teamId}/members`),
+  changeRole: (teamId, memberUserId, role) => api.patch(`/teams/${teamId}/members/${memberUserId}/role`, { role }),
+  removeMemberV2: (teamId, memberUserId, unassignOpenTasks) => api.delete(`/teams/${teamId}/members/${memberUserId}`, { params: { unassignOpenTasks } }),
+  leaveTeam: (teamId, unassignOpenTasks) => api.post(`/teams/${teamId}/leave`, { unassignOpenTasks }),
+  transferOwnership: (teamId, data) => api.post(`/teams/${teamId}/transfer-ownership`, data),
+  auditLogs: (teamId, params) => api.get(`/teams/${teamId}/audit-logs`, { params }),
 };
 
 export const taskApi = {

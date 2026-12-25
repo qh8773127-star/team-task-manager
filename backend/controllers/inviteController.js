@@ -3,6 +3,7 @@ const prisma = require("../config/prisma");
 const { normalizeEmail, sendInviteEmail } = require("../utils/email");
 const sse = require("../services/sseService");
 const { z, ZodError } = require("zod");
+const { recordTeamAudit } = require("../utils/teamGovernance");
 
 const inviteSchema = z.object({
   email: z.string().trim().min(1).max(254).email(),
@@ -73,6 +74,16 @@ const createInvite = async (req, res) => {
             updatedAt: now,
           },
           include: { team: true, inviter: true },
+        });
+        const [maskedLocal, maskedDomain] = inviteeEmail.split("@");
+        const maskedEmail = maskedDomain ? `${maskedLocal.slice(0, 2)}***@${maskedDomain}` : "***";
+        await recordTeamAudit(tx, {
+          teamId,
+          actorId: req.user.id,
+          targetUserId: existingUser?.id || null,
+          action: "INVITE_SENT",
+          metadata: { inviteId: created.id, maskedEmail, role },
+          req,
         });
         let createdNotification = null;
         if (existingUser) {
@@ -274,6 +285,16 @@ const revokeInvite = async (req, res) => {
     if (row.status === "PENDING") return res.status(409).json({ code: "INVITE_PENDING", error: "Invitation is pending." });
     return res.status(409).json({ code: `INVITE_${row.status}`, error: `Invitation is already ${row.status.toLowerCase()}.` });
   }
+  await prisma.teamAuditLog.create({
+    data: {
+      teamId,
+      actorId: req.user.id,
+      action: "INVITE_REVOKED",
+      metadata: { inviteId, label: "Pending invitation revoked" },
+      ipAddress: req.ip?.slice(0,64),
+      userAgent: String(req.headers["user-agent"]||"").slice(0,200),
+    },
+  }).catch(() => null);
 
   const row = await prisma.teamInvitation.findUnique({ where: { id: inviteId }, include: { team: true, inviteeUser: true } });
 
@@ -385,6 +406,15 @@ const resolveInvite = async (req, res, inviteId, targetStatus) => {
           : { status: "REJECTED", respondedAt: now, updatedAt: now },
       });
       if (update.count !== 1) throw Object.assign(new Error("Invite state changed"), { code: "STATE_CHANGED" });
+
+      await recordTeamAudit(tx, {
+        teamId: row.teamId,
+        actorId: req.user.id,
+        targetUserId: req.user.id,
+        action: targetStatus === "ACCEPTED" ? "INVITE_ACCEPTED" : "INVITE_REJECTED",
+        metadata: { inviteId, role: row.role },
+        req,
+      });
 
       acceptedRow = await tx.teamInvitation.findUnique({ where: { id: inviteId }, include: { team: true } });
       if (targetStatus === "ACCEPTED") {
