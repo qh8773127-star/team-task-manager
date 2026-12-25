@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { teamApi } from "../lib/api";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const TeamAudit = () => {
   const { teamId } = useParams();
@@ -16,7 +17,7 @@ const TeamAudit = () => {
     setError("");
     try {
       const { data } = await teamApi.auditLogs(teamId, { action, limit: 30, ...(nextCursor ? { cursor: nextCursor } : {}) });
-      setItems((current) => append ? [...current, ...data.items] : data.items);
+      setItems((current) => append ? [...current, ...normalizeArrayResponse(data)] : normalizeArrayResponse(data));
       setCursor(data.nextCursor);
       setHasMore(data.hasMore);
     } catch (err) {

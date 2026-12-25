@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { shareLinkApi } from "../lib/api";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const ShareLinkModal = ({ teamId, isOpen, onClose }) => {
   const [items, setItems] = useState([]);
@@ -18,7 +19,7 @@ const ShareLinkModal = ({ teamId, isOpen, onClose }) => {
     setLoading(true);
     try {
       const { data } = await shareLinkApi.list(teamId);
-      setItems(data.items);
+      setItems(normalizeArrayResponse(data));
     } catch (error) {
       toast.error(error.response?.data?.error || "Failed to load share links.");
     } finally {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { taskApi, teamApi } from "../lib/api";
 import { getAuthMe } from "../lib/authMe";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const activityText = (item) => {
   const actor = item.actor?.name || "Deleted User";
@@ -58,7 +59,9 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
     setError("");
     try {
       const { data } = await taskApi.timeline(task.id, { filter, limit: 30, ...(nextCursor ? { cursor: nextCursor } : {}) });
-      setItems((current) => append ? [...current, ...data.items] : data.items);
+      setItems((current) => append
+        ? [...current, ...normalizeArrayResponse(data)]
+        : normalizeArrayResponse(data));
       setCursor(data.nextCursor);
       setHasMore(data.hasMore);
     } catch (err) {
@@ -72,7 +75,7 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
     if (!task) return;
     const timer = window.setTimeout(() => load(), 0);
     taskApi.subtasks(task.id).then(({ data }) => {
-      setSubtasks(data.items);
+      setSubtasks(normalizeArrayResponse(data));
       setSubtaskProgress(data.progress);
     }).catch(() => null);
     taskApi.links(task.id).then(({ data }) => setLinks(data.items)).catch(() => null);
@@ -237,7 +240,7 @@ const TaskDetailDrawer = ({ task, teamId, onClose, onTaskUpdated }) => {
       setLinkLabel("");
       setLinkUrl("");
       const { data } = await taskApi.links(task.id);
-      setLinks(data.items);
+      setLinks(normalizeArrayResponse(data));
       await load();
       onTaskUpdated?.();
     } catch (err) {

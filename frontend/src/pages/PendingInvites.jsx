@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { inviteApi } from "../lib/api";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const PendingInvites = () => {
   const [items, setItems] = useState([]);
@@ -13,7 +14,7 @@ const PendingInvites = () => {
     setError("");
     try {
       const { data } = await inviteApi.myInvites();
-      setItems(data.items || []);
+      setItems(normalizeArrayResponse(data));
     } catch (err) {
       setError(err.response?.data?.error || "Failed to load pending invitations.");
     } finally {

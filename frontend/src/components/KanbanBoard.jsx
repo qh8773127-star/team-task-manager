@@ -6,6 +6,7 @@ import { CSS } from "@dnd-kit/utilities";
 import toast from "react-hot-toast";
 import { teamApi, taskApi } from "../lib/api";
 import TaskDetailDrawer from "./TaskDetailDrawer";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const statuses = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"];
 const labels = { TODO: "To Do", IN_PROGRESS: "In Progress", IN_REVIEW: "In Review", DONE: "Done" };
@@ -96,7 +97,14 @@ const KanbanBoard = ({ teamId, teamMembers = [], onTaskUpdated }) => {
     try {
       const clean = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
       const { data } = await teamApi.board(teamId, clean, controller.signal);
-      setBoard(data);
+      const columns = data?.columns && typeof data.columns === "object" ? data.columns : {};
+      setBoard({
+        ...data,
+        columns: Object.fromEntries(statuses.map((status) => [
+          status,
+          normalizeArrayResponse(columns[status]),
+        ])),
+      });
     } catch (err) {
       if (err.code !== "ERR_CANCELED") setError(err.response?.data?.error || "Failed to load board.");
     } finally {

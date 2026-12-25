@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 import { API_BASE_URL } from "../config/env";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const PublicShare = () => {
   const { token } = useParams();
@@ -24,7 +25,16 @@ const PublicShare = () => {
           ...(search.trim() ? { search: search.trim() } : {}),
         },
       });
-      setData(response.data);
+      const contentType = String(response.headers?.["content-type"] || "").toLowerCase();
+      if (contentType.includes("text/html")) {
+        throw new Error("Received HTML instead of JSON.");
+      }
+      const payload = response.data;
+      setData({
+        ...payload,
+        summary: payload?.summary && typeof payload.summary === "object" ? payload.summary : {},
+        tasks: normalizeArrayResponse(payload, ["tasks"]),
+      });
       setStatus("ready");
     } catch (error) {
       const code = error.response?.data?.error;

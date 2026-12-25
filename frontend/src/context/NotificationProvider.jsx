@@ -3,6 +3,7 @@ import api from "../lib/axios";
 import { notificationApi } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import { getAuthMe, clearAuthMeCache } from "../lib/authMe";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const NotificationContext = createContext(null);
 
@@ -27,10 +28,11 @@ export const NotificationProvider = ({ children }) => {
   const sync = useCallback(async (nextPage = 1) => {
     try {
       const { data } = await notificationApi.list({ page: nextPage, limit: 20 });
-      mergeNotifications(data.items);
+      mergeNotifications(normalizeArrayResponse(data));
+      const items = normalizeArrayResponse(data);
       if (nextPage === 1) {
         setNotifications((current) => {
-          const liveIds = new Set(data.items.map((item) => item.id));
+          const liveIds = new Set(items.map((item) => item.id));
           return current
             .filter((item) => liveIds.has(item.id) || nextPage !== 1)
             .concat(data.items)
@@ -38,9 +40,9 @@ export const NotificationProvider = ({ children }) => {
             .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         });
       }
-      setUnreadCount(data.unreadCount);
+      setUnreadCount(Number.isFinite(data?.unreadCount) ? data.unreadCount : 0);
       setPage(nextPage);
-      setHasMore(data.items.length === 20);
+      setHasMore(items.length === 20);
       return true;
     } catch (error) {
       if (error.response?.status === 401) stoppedRef.current = true;

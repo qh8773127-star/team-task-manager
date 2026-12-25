@@ -62,7 +62,8 @@ const Dashboard = () => {
     handleRemoveMember
     ,
     refreshTeams,
-    isLoggingOut
+    isLoggingOut,
+    dashboardError
   } = useDashboardLogic();
 
   const currentTeam = teams.find((t) => t.id === selectedTeam);
@@ -72,6 +73,21 @@ const Dashboard = () => {
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
         <div className="text-lg font-medium text-slate-600">Loading Workspace...</div>
+      </div>
+    );
+  }
+
+  if (dashboardError) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <Navbar onLogout={handleLogout} onTeamAccepted={refreshTeams} isLoggingOut={isLoggingOut} />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
+            <h1 className="text-lg font-bold text-slate-900">Dashboard unavailable</h1>
+            <p className="mt-2 text-sm text-slate-600">{dashboardError}</p>
+            <button onClick={() => window.location.reload()} className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Retry</button>
+          </div>
+        </main>
       </div>
     );
   }

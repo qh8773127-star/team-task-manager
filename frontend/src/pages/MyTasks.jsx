@@ -4,6 +4,7 @@ import Navbar from "../components/Navbar";
 import TaskDetailDrawer from "../components/TaskDetailDrawer";
 import { taskApi } from "../lib/api";
 import { useNotifications } from "../context/NotificationProvider";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const priorityClass = {
   HIGH: "bg-red-100 text-red-700",
@@ -47,7 +48,12 @@ const MyTasks = () => {
         includeCompleted: includeCompleted ? "true" : "false",
         limitPerBucket: 30,
       }, controller.signal);
-      setData(response.data);
+      const payload = response.data;
+      setData({
+        ...payload,
+        teams: normalizeArrayResponse(payload?.teams),
+        buckets: payload?.buckets && typeof payload.buckets === "object" ? payload.buckets : {},
+      });
     } catch (err) {
       if (err.code === "ERR_CANCELED") return;
       setError(err.response?.data?.error || "Failed to load your tasks.");

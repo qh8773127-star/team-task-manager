@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { teamApi } from "../lib/api";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const TeamMembers = () => {
   const { teamId } = useParams();
@@ -16,7 +17,7 @@ const TeamMembers = () => {
     setError("");
     try {
       const { data } = await teamApi.membersV2(teamId);
-      setItems(data.items);
+      setItems(normalizeArrayResponse(data));
     } catch (err) {
       setError(err.response?.data?.error || "Failed to load members.");
     } finally {

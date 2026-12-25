@@ -18,6 +18,7 @@ export const useDashboardLogic = () => {
     updateTaskStatus,
     fetchTeamMembers,
     refreshTeams,
+    error: dashboardError,
   } = useTasks();
 
   const [isMembersModalOpen, setIsMembersModalOpen] = useState(false);
@@ -272,5 +273,6 @@ export const useDashboardLogic = () => {
     handleRemoveMember,
     refreshTeams,
     isLoggingOut,
+    dashboardError,
   };
 };

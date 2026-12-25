@@ -1,21 +1,25 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import { teamApi, taskApi } from "../lib/api";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 export const useTasks = () => {
   const [teams, setTeams] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
         setLoading(true);
         const teamsRes = await teamApi.getAll();
-        setTeams(teamsRes.data);
+        setTeams(normalizeArrayResponse(teamsRes.data));
+        setError("");
       } catch (error) {
         console.error("Failed to load teams:", error);
         toast.error("Failed to load teams");
+        setError(error.response?.data?.error || "Failed to load teams");
       } finally {
         setLoading(false);
       }
@@ -26,7 +30,7 @@ export const useTasks = () => {
   const createTeam = async (name) => {
     await teamApi.create({ name });
     const res = await teamApi.getAll();
-    setTeams(res.data);
+    setTeams(normalizeArrayResponse(res.data));
   };
 
   const deleteTeam = async (teamId) => {
@@ -37,7 +41,7 @@ export const useTasks = () => {
 
   const fetchTasksByTeam = async (teamId) => {
     const res = await taskApi.getByTeam(teamId);
-    setTasks(res.data);
+    setTasks(normalizeArrayResponse(res.data));
   };
 
   const refreshTeams = async () => {
@@ -48,7 +52,7 @@ export const useTasks = () => {
   const createTask = async (taskData) => {
     await taskApi.create(taskData);
     const res = await taskApi.getByTeam(taskData.team_id);
-    setTasks(res.data);
+    setTasks(normalizeArrayResponse(res.data));
   };
 
   const deleteTask = async (taskId) => {
@@ -70,7 +74,7 @@ export const useTasks = () => {
 
   const fetchTeamMembers = async (teamId) => {
     const res = await teamApi.getTeamMembers(teamId);
-    return res.data;
+    return normalizeArrayResponse(res.data);
   };
 
   return {
@@ -86,5 +90,6 @@ export const useTasks = () => {
     addTeamMember,
     fetchTeamMembers,
     refreshTeams,
+    error,
   };
 };

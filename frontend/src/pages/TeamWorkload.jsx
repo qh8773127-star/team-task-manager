@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { teamApi } from "../lib/api";
 import Navbar from "../components/Navbar";
 import { useNotifications } from "../context/NotificationProvider";
+import { normalizeArrayResponse } from "../lib/responseUtils";
 
 const TeamWorkload = () => {
   const { teamId } = useParams();
@@ -19,7 +20,14 @@ const TeamWorkload = () => {
       const response = await teamApi.workload(teamId, {
         tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       });
-      setData(response.data);
+      const payload = response.data;
+      setData({
+        ...payload,
+        members: normalizeArrayResponse(payload?.members),
+        unassigned: payload?.unassigned && typeof payload.unassigned === "object" ? payload.unassigned : {},
+        formerMembers: payload?.formerMembers && typeof payload.formerMembers === "object" ? payload.formerMembers : {},
+        summary: payload?.summary && typeof payload.summary === "object" ? payload.summary : {},
+      });
     } catch (err) {
       setError(err.response?.data?.error || "Failed to load team workload.");
     } finally {
