@@ -52,3 +52,9 @@ export const notificationApi = {
   markRead: (id) => api.patch(`/notifications/${id}/read`),
   markAllRead: () => api.patch("/notifications/read-all"),
 };
+
+export const shareLinkApi = {
+  list: (teamId) => api.get(`/teams/${teamId}/share-links`),
+  create: (teamId, data) => api.post(`/teams/${teamId}/share-links`, data),
+  revoke: (teamId, linkId) => api.delete(`/teams/${teamId}/share-links/${linkId}`),
+};

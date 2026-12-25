@@ -10,10 +10,12 @@ import TaskDetailDrawer from "../components/TaskDetailDrawer";
 import { taskApi } from "../lib/api";
 import toast from "react-hot-toast";
 import KanbanBoard from "../components/KanbanBoard";
+import ShareLinkModal from "../components/ShareLinkModal";
 
 const Dashboard = () => {
   const [openTask, setOpenTask] = useState(null);
   const [viewMode, setViewMode] = useState("list");
+  const [shareOpen, setShareOpen] = useState(false);
   useEffect(() => {
     const taskId = new URLSearchParams(window.location.search).get("taskId");
     if (!taskId) return;
@@ -235,9 +237,14 @@ const Dashboard = () => {
             )}
             {selectedTeam && (
               <div className="flex justify-end">
+                <div className="flex items-center gap-2">
+                  {currentTeam?.role === "OWNER" || currentTeam?.role === "ADMIN" ? (
+                    <button onClick={() => setShareOpen(true)} className="rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-700">Share</button>
+                  ) : null}
                 <div className="flex rounded-lg border border-slate-200 bg-white p-1">
                   <button onClick={() => setViewMode("list")} className={`rounded-md px-3 py-1.5 text-sm ${viewMode === "list" ? "bg-slate-800 text-white" : "text-slate-600"}`}>List</button>
                   <button onClick={() => setViewMode("board")} className={`rounded-md px-3 py-1.5 text-sm ${viewMode === "board" ? "bg-slate-800 text-white" : "text-slate-600"}`}>Board</button>
+                </div>
                 </div>
               </div>
             )}
@@ -312,6 +319,7 @@ const Dashboard = () => {
           onTaskUpdated={refreshTeams}
         />
       )}
+      <ShareLinkModal teamId={selectedTeam} isOpen={shareOpen} onClose={() => setShareOpen(false)} />
     </div>
   );
 };

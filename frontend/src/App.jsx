@@ -12,6 +12,7 @@ import ResetPassword from "./pages/ResetPassword";
 import SecuritySettings from "./pages/SecuritySettings";
 import LandingPage from "./pages/LandingPage";
 import MyTasks from "./pages/MyTasks";
+import PublicShare from "./pages/PublicShare";
 
 function App() {
   return (
@@ -19,6 +20,7 @@ function App() {
       <Toaster position="top-right" />
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/share/:token" element={<PublicShare />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />

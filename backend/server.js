@@ -8,6 +8,7 @@ const authRoutes = require("./routes/auth");
 const teamRoutes = require("./routes/teamRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const inviteRoutes = require("./routes/inviteRoutes");
+const publicRoutes = require("./routes/publicRoutes");
 const helmet = require("helmet");
 const prisma = require("./config/prisma");
 const sse = require("./services/sseService");
@@ -96,6 +97,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/teams", teamRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api", inviteRoutes);
+app.use("/api", publicRoutes);
 
 app.get("/health", async (req, res) => {
   try {
