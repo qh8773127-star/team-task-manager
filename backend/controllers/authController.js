@@ -7,7 +7,6 @@ const { registerSchema } = require("../validations/authValidation");
 const { ZodError } = require("zod");
 const {
   normalizeEmail,
-  sendVerificationEmail,
   sendPasswordResetEmail,
   sendPasswordChangedEmail,
 } = require("../utils/email");
@@ -25,28 +24,6 @@ const getClearCookieOptions = () => {
 const safeReturnTo = (value) => {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return null;
   return value;
-};
-
-const verificationExpiry = () => {
-  const hours = Math.max(1, Number(process.env.EMAIL_VERIFY_EXPIRY_HOURS || 24));
-  return new Date(Date.now() + hours * 60 * 60 * 1000);
-};
-
-const issueVerificationToken = async (user, tx) => {
-  await tx.emailVerificationToken.updateMany({
-    where: { userId: user.id, usedAt: null },
-    data: { usedAt: new Date() },
-  });
-  const rawToken = crypto.randomBytes(32).toString("hex");
-  await tx.emailVerificationToken.create({
-    data: {
-      userId: user.id,
-      email: normalizeEmail(user.email),
-      tokenHash: hashToken(rawToken),
-      expiresAt: verificationExpiry(),
-    },
-  });
-  return rawToken;
 };
 
 const register = async (req, res, next) => {
@@ -76,9 +53,7 @@ const register = async (req, res, next) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    let rawToken;
-    const user = await prisma.$transaction(async (tx) => {
-      const created = await tx.user.create({
+    const user = await prisma.user.create({
         data: {
           name,
           email: normalizedEmail,
@@ -87,19 +62,6 @@ const register = async (req, res, next) => {
           emailVerifiedAt: null,
         },
       });
-      rawToken = await issueVerificationToken(created, tx);
-      return created;
-    });
-
-    let deliveryStatus = "sent";
-    const returnTo = safeReturnTo(req.body.returnTo);
-    const verifyUrl = `${process.env.FRONTEND_URL || "http://localhost:5173"}/verify-email?token=${rawToken}${returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ""}`;
-    try {
-      await sendVerificationEmail({ email: normalizedEmail, verificationUrl: verifyUrl });
-    } catch (error) {
-      deliveryStatus = "failed";
-      console.error("Verification email delivery failed:", error.message);
-    }
 
     req.logIn(user, (err) => {
       if (err) return next(err);
@@ -114,8 +76,6 @@ const register = async (req, res, next) => {
             emailVerified: false,
             emailVerifiedAt: null,
           },
-          verificationEmailStatus: deliveryStatus,
-          resendAvailable: true,
         });
       });
     });
@@ -340,196 +300,6 @@ const getAllUsers = async (req, res) => {
     console.error("Get All Users Error:", error);
     return res.status(500).json({ error: "Server error" });
   }
-};
-
-const verifyEmail = async (req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.set("Referrer-Policy", "no-referrer");
-
-  const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
-  if (!token) return res.status(400).json({ code: "INVALID_TOKEN", error: "Verification token is required." });
-
-  const now = new Date();
-  const tokenHash = hashToken(token);
-  let claimedInvites = [];
-  let claimedUserId = null;
-
-  try {
-    await prisma.$transaction(async (tx) => {
-      const consume = await tx.emailVerificationToken.updateMany({
-        where: { tokenHash, usedAt: null, expiresAt: { gt: now } },
-        data: { usedAt: now },
-      });
-
-      if (consume.count === 0) {
-        const existing = await tx.emailVerificationToken.findUnique({ where: { tokenHash } });
-        if (!existing) {
-          throw Object.assign(new Error("Invalid verification token"), { status: 400, code: "INVALID_TOKEN" });
-        }
-        if (existing.usedAt) {
-          throw Object.assign(new Error("Verification token already used"), { status: 409, code: "TOKEN_ALREADY_USED" });
-        }
-        throw Object.assign(new Error("Verification token expired"), { status: 410, code: "TOKEN_EXPIRED" });
-      }
-
-      const verification = await tx.emailVerificationToken.findUnique({
-        where: { tokenHash },
-        include: { user: true },
-      });
-      if (!verification) {
-        throw Object.assign(new Error("Invalid verification token"), { status: 400, code: "INVALID_TOKEN" });
-      }
-      if (normalizeEmail(verification.email) !== normalizeEmail(verification.user.email)) {
-        throw Object.assign(new Error("Token email does not match the account"), { status: 409, code: "TOKEN_EMAIL_MISMATCH" });
-      }
-
-      await tx.user.update({
-        where: { id: verification.userId },
-        data: { emailVerified: true, emailVerifiedAt: now },
-      });
-      await tx.emailVerificationToken.updateMany({
-        where: { userId: verification.userId, usedAt: null },
-        data: { usedAt: now },
-      });
-      claimedUserId = verification.userId;
-
-      const activeInvites = await tx.teamInvitation.findMany({
-        where: {
-          inviteeEmail: normalizeEmail(verification.email),
-          inviteeUserId: null,
-          status: "PENDING",
-          expiresAt: { gt: now },
-        },
-        include: { team: true, inviter: { select: { name: true } } },
-      });
-
-      for (const invitation of activeInvites) {
-        const linked = await tx.teamInvitation.updateMany({
-          where: {
-            id: invitation.id,
-            inviteeEmail: normalizeEmail(verification.email),
-            inviteeUserId: null,
-            status: "PENDING",
-            expiresAt: { gt: now },
-          },
-          data: { inviteeUserId: verification.userId, updatedAt: now },
-        });
-        if (linked.count !== 1) continue;
-
-        const existingNotification = await tx.notification.findFirst({
-          where: {
-            userId: verification.userId,
-            invitationId: invitation.id,
-            type: "TEAM_INVITE",
-          },
-        });
-        if (!existingNotification) {
-          await tx.notification.create({
-            data: {
-              userId: verification.userId,
-              type: "TEAM_INVITE",
-              title: "Team invitation",
-              message: `You were invited to join ${invitation.team.name}.`,
-              invitationId: invitation.id,
-              metadata: {
-                teamId: invitation.teamId,
-                teamName: invitation.team.name,
-                inviterName: invitation.inviter?.name || "A team member",
-                role: invitation.role,
-                invitationId: invitation.id,
-              },
-            },
-          });
-        }
-        claimedInvites.push(invitation);
-      }
-    });
-  } catch (error) {
-    if (error.status) {
-      return res.status(error.status).json({ code: error.code, error: error.message });
-    }
-    console.error("Verify email error:", error);
-    return res.status(500).json({ code: "SERVER_ERROR", error: "Server error" });
-  }
-
-  for (const invitation of claimedInvites) {
-    sse.publish(claimedUserId, "notification", {
-      type: "TEAM_INVITE",
-      invitationId: invitation.id,
-    });
-  }
-
-  const verification = await prisma.emailVerificationToken.findFirst({
-    where: { tokenHash },
-    include: { user: { select: { email: true } } },
-  });
-  return res.status(200).json({
-    verified: true,
-    claimedInvitesCount: claimedInvites.length,
-    email: normalizeEmail(verification?.user?.email || ""),
-  });
-};
-
-const resendVerification = async (req, res) => {
-  const unauthenticated = !req.isAuthenticated?.();
-  let user = null;
-
-  if (req.user) {
-    user = await prisma.user.findUnique({ where: { id: req.user.id } });
-  } else if (typeof req.body?.email === "string") {
-    user = await prisma.user.findUnique({ where: { email: normalizeEmail(req.body.email) } });
-  }
-
-  if (!user) {
-    return unauthenticated
-      ? res.status(200).json({ success: true, message: "If an account exists, a verification email will be sent." })
-      : res.status(404).json({ code: "NOT_FOUND", error: "Account not found." });
-  }
-  if (user.emailVerifiedAt || user.emailVerified) {
-    return unauthenticated
-      ? res.status(200).json({ success: true, message: "If an account exists and needs verification, a verification email will be sent." })
-      : res.status(200).json({ success: true, verified: true });
-  }
-
-  const now = new Date();
-  const cooldownAt = new Date(now.getTime() - 60 * 1000);
-  const latest = await prisma.emailVerificationToken.findFirst({
-    where: { userId: user.id },
-    orderBy: { createdAt: "desc" },
-  });
-  if (latest && latest.createdAt > cooldownAt) {
-    if (unauthenticated) return res.status(200).json({ success: true, message: "If an account exists, a verification email will be sent." });
-    return res.status(429).json({
-      code: "RESEND_COOLDOWN",
-      error: "Please wait before requesting another verification email.",
-      retryAfterSeconds: Math.ceil((latest.createdAt.getTime() + 60 * 1000 - now.getTime()) / 1000),
-    });
-  }
-
-  const hourlyCount = await prisma.emailVerificationToken.count({
-    where: { userId: user.id, createdAt: { gt: new Date(now.getTime() - 60 * 60 * 1000) } },
-  });
-  if (hourlyCount >= 5) {
-    if (unauthenticated) return res.status(200).json({ success: true, message: "If an account exists, a verification email will be sent." });
-    return res.status(429).json({ code: "RESEND_RATE_LIMITED", error: "Too many verification requests. Please try again later." });
-  }
-
-  let rawToken;
-  await prisma.$transaction(async (tx) => {
-    rawToken = await issueVerificationToken(user, tx);
-  });
-
-  const verifyUrl = `${process.env.FRONTEND_URL || "http://localhost:5173"}/verify-email?token=${rawToken}`;
-  try {
-    await sendVerificationEmail({ email: normalizeEmail(user.email), verificationUrl: verifyUrl });
-  } catch (error) {
-    console.error("Resend verification email failed:", error.message);
-  }
-
-  return res.status(200).json({
-    success: true,
-    message: "If an account exists and needs verification, a verification email will be sent.",
-  });
 };
 
 const logoutAll = async (req, res) => {
@@ -763,8 +533,6 @@ module.exports = {
   logout,
   getMe,
   getAllUsers,
-  verifyEmail,
-  resendVerification,
   logoutAll,
   listSessions,
   revokeSession,

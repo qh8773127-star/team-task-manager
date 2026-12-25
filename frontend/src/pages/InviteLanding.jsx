@@ -50,11 +50,6 @@ const InviteLanding = () => {
       toast.success(action === "accept" ? "Invitation accepted" : "Invitation rejected");
       navigate("/dashboard");
     } catch (error) {
-      if (error.response?.data?.code === "EMAIL_NOT_VERIFIED") {
-        toast.error("Verify your email before accepting this invitation.");
-        await api.post("/auth/resend-verification").catch(() => null);
-        return;
-      }
       toast.error(error.response?.data?.error || "Failed to update invitation");
     } finally {
       setBusy(false);

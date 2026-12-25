@@ -6,7 +6,6 @@ import ViewMembersModal from "../components/ViewMembersModal";
 import { useDashboardLogic } from "../hooks/useDashboardLogic";
 import { useEffect, useState } from "react";
 import api from "../lib/axios";
-import VerificationBanner from "../components/VerificationBanner";
 import PendingTeamInvites from "../components/PendingTeamInvites";
 import { getAuthMe } from "../lib/authMe";
 
@@ -71,7 +70,6 @@ const Dashboard = () => {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       <Navbar onLogout={handleLogout} onTeamAccepted={refreshTeams} isLoggingOut={isLoggingOut} />
-      <VerificationBanner user={authUser} />
       
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 lg:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">

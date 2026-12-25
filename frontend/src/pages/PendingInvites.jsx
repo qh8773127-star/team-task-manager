@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import api from "../lib/axios";
 import { inviteApi } from "../lib/api";
 
 const PendingInvites = () => {
   const [items, setItems] = useState([]);
-  const [requiresVerification, setRequiresVerification] = useState(false);
-  const [canAccept, setCanAccept] = useState(false);
+  const [canAccept, setCanAccept] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState({});
@@ -17,8 +15,6 @@ const PendingInvites = () => {
     try {
       const { data } = await inviteApi.myInvites();
       setItems(data.items || []);
-      setRequiresVerification(Boolean(data.requiresEmailVerification));
-      setCanAccept(Boolean(data.canAccept));
     } catch (err) {
       setError(err.response?.data?.error || "Failed to load pending invitations.");
     } finally {
@@ -43,25 +39,10 @@ const PendingInvites = () => {
     }
   };
 
-  const resendVerification = async () => {
-    try {
-      await api.post("/auth/resend-verification");
-      toast.success("Verification email requested.");
-    } catch (err) {
-      toast.error(err.response?.data?.error || "Could not resend verification email.");
-    }
-  };
-
   return (
     <main className="min-h-screen bg-slate-50 p-6">
       <div className="max-w-3xl mx-auto">
         <h1 className="text-2xl font-bold text-slate-800">Pending Invites</h1>
-        {requiresVerification && (
-          <div className="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900">
-            <p>Verify your email to accept this invite.</p>
-            <button onClick={resendVerification} className="mt-2 underline font-semibold">Resend verification email</button>
-          </div>
-        )}
         {loading ? <div className="mt-6 bg-white border rounded-xl p-8 text-center text-slate-500">Loading pending invites...</div> :
           error ? <div className="mt-6 bg-white border rounded-xl p-8 text-center text-red-600">{error}<button onClick={load} className="block mx-auto mt-2 underline">Retry</button></div> :
           items.length === 0 ? <div className="mt-6 bg-white border rounded-xl p-8 text-center text-slate-500">No pending invitations.</div> :

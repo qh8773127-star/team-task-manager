@@ -4,14 +4,6 @@ const authController = require('../controllers/authController');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { protect } = require('../middlewares/authMiddleware');
 
-const resendLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  keyGenerator: (req) => req.user?.id || normalizeKey(req.body?.email) || ipKeyGenerator(req.ip),
-});
-
 const forgotLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 10,
@@ -35,8 +27,6 @@ router.get('/logout', (req, res) => res.set("Allow", "POST").status(405).json({ 
 router.post('/logout', authController.logout);
 router.get('/me', authController.getMe);
 router.get("/users", authController.getAllUsers);
-router.post("/verify-email", authController.verifyEmail);
-router.post("/resend-verification", resendLimiter, authController.resendVerification);
 router.post("/logout-all", protect, authController.logoutAll);
 router.get("/sessions", protect, authController.listSessions);
 router.delete("/sessions/:sessionId", protect, authController.revokeSession);

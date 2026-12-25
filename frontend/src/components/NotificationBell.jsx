@@ -1,7 +1,6 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { inviteApi } from "../lib/api";
-import api from "../lib/axios";
 import { useNotifications } from "../context/NotificationProvider";
 
 const NotificationBell = ({ onTeamAccepted }) => {
@@ -21,11 +20,6 @@ const NotificationBell = ({ onTeamAccepted }) => {
       toast.success(action === "accept" ? "Invitation accepted" : "Invitation rejected");
     } catch (error) {
       const code = error.response?.data?.code;
-      if (code === "EMAIL_NOT_VERIFIED") {
-        toast.error("Verify your email before accepting this invitation.");
-        await api.post("/auth/resend-verification").catch(() => null);
-        return;
-      }
       if (["INVITE_EXPIRED", "INVITE_ACCEPTED", "INVITE_REJECTED", "INVITE_REVOKED", "INVITE_STATE_CHANGED"].includes(code)) {
         toast.error("This invitation is no longer pending. Refreshing...");
       } else {

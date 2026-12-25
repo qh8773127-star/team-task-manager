@@ -77,14 +77,6 @@ const sendInviteEmail = async ({ email, inviteUrl, teamName }) => {
   });
 };
 
-const sendVerificationEmail = async ({ email, verificationUrl }) => {
-  await sendEmail({
-    to: email,
-    subject: "Verify your TeamTask email",
-    html: `<p>Confirm your email address to accept team invitations.</p><p><a href="${verificationUrl}">Verify email</a></p><p>This link expires soon.</p>`,
-  });
-};
-
 const sendPasswordResetEmail = async ({ email, resetUrl }) => {
   await sendEmail({
     to: email,
@@ -105,7 +97,6 @@ module.exports = {
   normalizeEmail,
   sendEmail,
   sendInviteEmail,
-  sendVerificationEmail,
   sendPasswordResetEmail,
   sendPasswordChangedEmail,
 };

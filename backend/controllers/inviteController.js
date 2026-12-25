@@ -39,12 +39,13 @@ const createInvite = async (req, res) => {
     }
 
     const existingUser = await prisma.user.findUnique({ where: { email: inviteeEmail } });
-    if (existingUser) {
-      const activeMember = await prisma.teamMember.findUnique({
-        where: { teamId_userId: { teamId, userId: existingUser.id } },
-      });
-      if (activeMember) return res.status(409).json({ code: "ALREADY_MEMBER", error: "User is already a team member." });
+    if (!existingUser) {
+      return res.status(404).json({ code: "INVITEE_NOT_REGISTERED", error: "This email is not registered." });
     }
+    const activeMember = await prisma.teamMember.findUnique({
+      where: { teamId_userId: { teamId, userId: existingUser.id } },
+    });
+    if (activeMember) return res.status(409).json({ code: "ALREADY_MEMBER", error: "User is already a team member." });
 
     const now = new Date();
     const days = Math.max(1, Number(process.env.TEAM_INVITE_EXPIRY_DAYS || 7));
@@ -293,14 +294,9 @@ const revokeInvite = async (req, res) => {
 const listMyInvites = async (req, res) => {
   res.set("Cache-Control", "no-store");
   await expirePending({ inviteeUserId: req.user.id });
-  const emailVerified = Boolean(
-    req.user.email_verified_at ||
-    req.user.emailVerifiedAt ||
-    req.user.emailVerified,
-  );
   await prisma.teamInvitation.updateMany({
     where: { inviteeUserId: null, inviteeEmail: normalizeEmail(req.user.email), status: "PENDING", expiresAt: { gt: new Date() } },
-    data: emailVerified ? { inviteeUserId: req.user.id, updatedAt: new Date() } : {},
+    data: { inviteeUserId: req.user.id, updatedAt: new Date() },
   });
   const items = await prisma.teamInvitation.findMany({
     where: {
@@ -314,7 +310,6 @@ const listMyInvites = async (req, res) => {
     include: { team: true, inviter: { select: { id: true, name: true } } },
     orderBy: { createdAt: "desc" },
   });
-  const requiresEmailVerification = !emailVerified;
   return res.json({
     items: items.map((item) => ({
       id: item.id,
@@ -326,8 +321,6 @@ const listMyInvites = async (req, res) => {
       createdAt: item.createdAt,
       expiresAt: item.expiresAt,
     })),
-    requiresEmailVerification,
-    canAccept: emailVerified,
   });
 };
 
@@ -380,12 +373,6 @@ const resolveInvite = async (req, res, inviteId, targetStatus) => {
     if (normalizeEmail(req.user.email) !== row.inviteeEmail) {
       return res.status(403).json({ code: "EMAIL_MISMATCH", error: "Signed-in email does not match this invitation." });
     }
-    const emailVerifiedAt = req.user.email_verified_at || req.user.emailVerifiedAt || null;
-    const emailVerified = Boolean(emailVerifiedAt || req.user.emailVerified);
-    if (!emailVerified) {
-      return res.status(403).json({ code: "EMAIL_NOT_VERIFIED", error: "Verify this email before accepting an invitation." });
-    }
-
     let acceptedRow;
     await prisma.$transaction(async (tx) => {
       const recipientWhere = row.inviteeUserId

@@ -58,7 +58,6 @@ TEAM_INVITE_EXPIRY_DAYS=7
 EMAIL_PROVIDER=resend
 RESEND_API_KEY="your_resend_api_key"
 EMAIL_FROM="TeamTask <noreply@your-domain.com>"
-EMAIL_VERIFY_EXPIRY_HOURS=24
 
 Replace the placeholder values with your own configuration. Keep your .env file private and never commit secrets to version control.
 
@@ -105,4 +104,3 @@ EMAIL_PROVIDER (resend, brevo, smtp, or console for development)
 RESEND_API_KEY (Required for the Resend provider)
 BREVO_API_KEY (Required for the Brevo provider)
 EMAIL_FROM (Verified sender address used by HTTPS and SMTP providers)
-EMAIL_VERIFY_EXPIRY_HOURS (Email verification lifetime; defaults to 24)

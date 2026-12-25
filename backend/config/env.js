@@ -15,7 +15,6 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   BREVO_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
-  EMAIL_VERIFY_EXPIRY_HOURS: z.coerce.number().positive().default(24),
 });
 
 const source = {
